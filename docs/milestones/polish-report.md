@@ -265,3 +265,9 @@ NavHost still seeks the transition with the system gesture. Letting go plays the
 - **List entrances play once.** They used to replay on every return, so a back swipe or tab switch showed items still sliding in. They now play on the first visit to a page, and on the tab the app opens on, but never during a tab switch.
 
 Checked on the emulator with animations slowed 10x: tab taps, back from a tab to Home, back from an item to the tab it was opened from, and back from Home, which shows the system's own back-to-home preview.
+
+## Round 12: the widget in the app's fonts (14 Dec 2026)
+
+- The home screen draws widgets itself and doesn't load an app's font files, so the Now widget showed the system font. `WidgetText` now draws the words in DM Sans (headings) and Figtree (the rest), and sends them as tinted pictures. They still follow light and dark mode and the system font size, and TalkBack still reads them.
+- The fade behind the text on the small widget is darker, so a poster's own logo doesn't fight the title.
+- The widget picker's preview still shows its "Now" title in the system font.

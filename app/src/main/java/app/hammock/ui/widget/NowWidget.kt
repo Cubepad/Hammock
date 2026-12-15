@@ -6,7 +6,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.glance.ColorFilter
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
@@ -44,9 +43,6 @@ import androidx.glance.layout.width
 import androidx.glance.material3.ColorProviders
 import androidx.glance.semantics.contentDescription
 import androidx.glance.semantics.semantics
-import androidx.glance.text.FontWeight
-import androidx.glance.text.Text
-import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import app.hammock.AppIntents
 import app.hammock.R
@@ -214,10 +210,10 @@ private fun Content(entries: List<NowWidgetEntry>) {
             .background(ImageProvider(R.drawable.widget_sky))
             .padding(WIDGET_PADDING)
     ) {
-        Header(entries.size)
+        Header(entries.size, size.width - WIDGET_PADDING * 2)
         Spacer(GlanceModifier.height(HEADER_GAP))
         if (entries.isEmpty()) {
-            Empty()
+            Empty(size.width - WIDGET_PADDING * 2)
         } else {
             // As many rows as the height fits, at least one.
             val room = size.height - WIDGET_PADDING * 2 - HEADER_HEIGHT - HEADER_GAP
@@ -241,7 +237,7 @@ private fun Content(entries: List<NowWidgetEntry>) {
 
 /** "Now", big and bold like the app's headings, with how many things are on the go. */
 @Composable
-private fun Header(count: Int) {
+private fun Header(count: Int, width: Dp) {
     val context = LocalContext.current
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -250,43 +246,46 @@ private fun Header(count: Int) {
             .height(HEADER_HEIGHT)
             .clickable(actionStartActivity(AppIntents.open(context)))
     ) {
-        Text(
-            context.getString(R.string.widget_now),
-            style = TextStyle(
+        Box(GlanceModifier.defaultWeight()) {
+            WidgetText(
+                text = context.getString(R.string.widget_now),
+                style = WidgetTextStyle.Heading,
                 color = GlanceTheme.colors.onBackground,
-                fontSize = 22.sp,
-                fontWeight = FontWeight.Bold
-            ),
-            modifier = GlanceModifier.defaultWeight()
-        )
+                maxWidth = width - COUNT_ROOM,
+                describe = true
+            )
+        }
         if (count > 0) {
-            Text(
-                count.toString(),
-                style = TextStyle(
-                    color = GlanceTheme.colors.onPrimary,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold
-                ),
-                modifier = GlanceModifier
+            Box(
+                GlanceModifier
                     .cornerRadius(12.dp)
                     .background(GlanceTheme.colors.primary)
                     .padding(horizontal = 9.dp, vertical = 3.dp)
-            )
+            ) {
+                WidgetText(
+                    text = count.toString(),
+                    style = WidgetTextStyle.Count,
+                    color = GlanceTheme.colors.onPrimary,
+                    maxWidth = COUNT_ROOM,
+                    describe = true
+                )
+            }
         }
     }
 }
 
 /** Nothing on the go: the app's empty-state disc, a line, and a way into the app. */
 @Composable
-private fun Empty() {
+private fun Empty(width: Dp) {
     val context = LocalContext.current
+    val textWidth = width - EMPTY_PADDING * 2 - DISC - ROW_GAP_H
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = GlanceModifier
             .fillMaxSize()
             .cornerRadius(ROW_CORNER)
             .background(ImageProvider(R.drawable.widget_row_single))
-            .padding(12.dp)
+            .padding(EMPTY_PADDING)
             .clickable(actionStartActivity(AppIntents.open(context)))
     ) {
         Box(
@@ -302,19 +301,20 @@ private fun Empty() {
         }
         Spacer(GlanceModifier.width(ROW_GAP_H))
         Column(GlanceModifier.defaultWeight()) {
-            Text(
-                context.getString(R.string.widget_empty_title),
-                maxLines = 1,
-                style = TextStyle(
-                    color = GlanceTheme.colors.onBackground,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Medium
-                )
+            WidgetText(
+                text = context.getString(R.string.widget_empty_title),
+                style = WidgetTextStyle.Title,
+                color = GlanceTheme.colors.onBackground,
+                maxWidth = textWidth,
+                describe = true
             )
-            Text(
-                context.getString(R.string.widget_empty),
+            WidgetText(
+                text = context.getString(R.string.widget_empty),
+                style = WidgetTextStyle.Label,
+                color = GlanceTheme.colors.onSurfaceVariant,
+                maxWidth = textWidth,
                 maxLines = 3,
-                style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 12.sp)
+                describe = true
             )
         }
     }
@@ -355,17 +355,12 @@ private fun PosterHero(entry: NowWidgetEntry) {
             verticalAlignment = Alignment.Bottom,
             modifier = GlanceModifier.fillMaxSize().padding(WIDGET_PADDING)
         ) {
-            Text(
-                entry.title,
-                maxLines = 2,
-                style = TextStyle(color = OnPoster, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-            )
-            entry.label?.let {
-                Text(it, maxLines = 1, style = TextStyle(color = OnPosterMuted, fontSize = 12.sp))
-            }
+            val textWidth = size.width - WIDGET_PADDING * 2
+            WidgetText(entry.title, WidgetTextStyle.PosterTitle, OnPoster, textWidth, maxLines = 2)
+            entry.label?.let { WidgetText(it, WidgetTextStyle.Label, OnPosterMuted, textWidth) }
             entry.fraction?.let { fraction ->
                 Spacer(GlanceModifier.height(8.dp))
-                Bar(fraction, size.width - WIDGET_PADDING * 2, GlanceTheme.colors.primaryContainer, OnPosterTrack)
+                Bar(fraction, textWidth, GlanceTheme.colors.primaryContainer, OnPosterTrack)
             }
         }
         if (entry.step != null) {
@@ -402,17 +397,9 @@ private fun ItemRow(
         Poster(entry, GlanceModifier.size(posterWidth, posterWidth * 1.5f))
         Spacer(GlanceModifier.width(ROW_GAP_H))
         Column(GlanceModifier.defaultWeight()) {
-            Text(
-                entry.title,
-                maxLines = 1,
-                style = TextStyle(
-                    color = GlanceTheme.colors.onBackground,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Medium
-                )
-            )
+            WidgetText(entry.title, WidgetTextStyle.Title, GlanceTheme.colors.onBackground, textWidth)
             entry.label?.let {
-                Text(it, maxLines = 1, style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 12.sp))
+                WidgetText(it, WidgetTextStyle.Label, GlanceTheme.colors.onSurfaceVariant, textWidth)
             }
             entry.fraction?.let { fraction ->
                 Spacer(GlanceModifier.height(6.dp))
@@ -495,6 +482,10 @@ private val POSTER_WIDTH = 36.dp
 private val COMPACT_POSTER_WIDTH = 28.dp
 private val STEP_SIZE = 40.dp
 private val DISC = 44.dp
+private val EMPTY_PADDING = 12.dp
+
+/** Kept free beside the heading for the count pill. */
+private val COUNT_ROOM = 40.dp
 private val BAR_HEIGHT = 6.dp
 private val ROW_PAD_START = 8.dp
 private val ROW_PAD_END = 10.dp
