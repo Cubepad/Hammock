@@ -92,6 +92,7 @@ import app.hammock.R
 import app.hammock.data.repository.MediaRepository
 import app.hammock.domain.model.MediaMetadata
 import app.hammock.domain.model.MediaType
+import app.hammock.ui.calendar.CalendarRoute
 import app.hammock.ui.common.AppMessage
 import app.hammock.ui.common.AppMessenger
 import app.hammock.ui.detail.ItemDetailRoute
@@ -160,6 +161,9 @@ data object ListsDestination
 
 @Serializable
 data object HistoryDestination
+
+@Serializable
+data object CalendarDestination
 
 @Serializable
 data object SettingsDestination
@@ -343,6 +347,7 @@ fun HammockApp(
                             onOpenLists = { navController.navigate(ListsDestination) },
                             onOpenList = { navController.navigate(ListDetailDestination(it)) },
                             onOpenHistory = { navController.navigate(HistoryDestination) },
+                            onOpenCalendar = { navController.navigate(CalendarDestination) },
                             onOpenSettings = { navController.navigate(SettingsDestination) }
                         )
                     }
@@ -364,6 +369,12 @@ fun HammockApp(
                     }
                     screen<HistoryDestination>(pageOnTop) {
                         HistoryRoute(
+                            onBack = dropUnlessResumed { navController.popBackStack() },
+                            onOpenItem = { navController.navigate(ItemDetailDestination(it)) }
+                        )
+                    }
+                    screen<CalendarDestination>(pageOnTop) {
+                        CalendarRoute(
                             onBack = dropUnlessResumed { navController.popBackStack() },
                             onOpenItem = { navController.navigate(ItemDetailDestination(it)) }
                         )

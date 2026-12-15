@@ -8,6 +8,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -32,10 +34,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -67,6 +71,7 @@ import app.hammock.ui.components.HeaderCollapse
 import app.hammock.ui.components.MediaRowCard
 import app.hammock.ui.components.MediaTypeChip
 import app.hammock.ui.components.MediaTypeNavOrder
+import app.hammock.ui.components.Pill
 import app.hammock.ui.components.ScreenHeader
 import app.hammock.ui.components.SectionHeader
 import app.hammock.ui.components.SkyScaffold
@@ -81,9 +86,11 @@ import app.hammock.ui.motion.springyClickable
 import app.hammock.ui.theme.HammockTheme
 import java.time.Instant
 import java.time.LocalDate
+import java.time.Month
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 object HistoryTestTags {
     const val CONTENT = "history-content"
@@ -121,6 +128,8 @@ fun HistoryScreen(
     val rangePx = with(LocalDensity.current) { HEADER_RANGE.toPx() }
     val collapse = rememberHeaderCollapse(rangePx)
     val history = state.history
+    val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
     SkyScaffold(
         collapse = collapse,
         modifier = modifier.background(MaterialTheme.colorScheme.background),
@@ -145,6 +154,7 @@ fun HistoryScreen(
             )
 
             else -> LazyColumn(
+                state = listState,
                 contentPadding = PaddingValues(
                     start = spacing.screenEdge,
                     end = spacing.screenEdge,
@@ -159,6 +169,28 @@ fun HistoryScreen(
             ) {
                 item(key = "year", contentType = "year") {
                     YearCard(history, onSelectYear, Modifier.entrance(0))
+                }
+                item(key = "tiles-${history.year}", contentType = "tiles") {
+                    StatTiles(history.stats, history.year, Modifier.padding(top = spacing.sm).entrance(1))
+                }
+                item(key = "chart-${history.year}", contentType = "chart") {
+                    MonthChart(
+                        stats = history.stats,
+                        year = history.year,
+                        today = state.today,
+                        onJump = { month ->
+                            val index = monthHeadingIndex(history, month)
+                            if (index != null) scope.launch { listState.animateScrollToItem(index) }
+                        },
+                        modifier = Modifier.padding(top = spacing.sm).entrance(2)
+                    )
+                }
+                item(key = "highlights-${history.year}", contentType = "highlights") {
+                    Highlights(
+                        stats = history.stats,
+                        onOpenItem = onOpenItem,
+                        modifier = Modifier.padding(top = spacing.section - GroupedGap).entrance(3)
+                    )
                 }
                 history.months.forEachIndexed { monthIndex, month ->
                     item(key = "month-${month.month}", contentType = "heading") {
@@ -181,7 +213,7 @@ fun HistoryScreen(
                             onOpen = { onOpenItem(entry.item.id) },
                             modifier = Modifier
                                 .animateItem()
-                                .then(if (monthIndex == 0) Modifier.entrance(index + 1) else Modifier)
+                                .then(if (monthIndex == 0) Modifier.entrance(index + 4) else Modifier)
                         )
                     }
                 }
@@ -190,13 +222,51 @@ fun HistoryScreen(
     }
 }
 
-/** The year at the top: arrows either side of it, the total, and a tile for each type. */
+/** The list position of [month]'s heading: the four cards come first, then each month's heading and rows. */
+private fun monthHeadingIndex(history: History, month: Month): Int? {
+    var index = LEADING_ITEMS
+    history.months.forEach {
+        if (it.month.month == month) return index
+        index += 1 + it.entries.size
+    }
+    return null
+}
+
+/**
+ * The year at the top: arrows either side of it, the total and how it compares with the year
+ * before, and a tile for each type. Swiping across the card steps between years too.
+ */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun YearCard(history: History, onSelectYear: (Int) -> Unit, modifier: Modifier = Modifier) {
     val spacing = HammockTheme.spacing
     val scheme = MaterialTheme.colorScheme
-    HammockCard(modifier) {
+    val threshold = with(LocalDensity.current) { SWIPE_THRESHOLD.toPx() }
+    HammockCard(
+        modifier.pointerInput(history.previousYear, history.nextYear) {
+            var dragged = 0f
+            detectHorizontalDragGestures(
+                onDragStart = { dragged = 0f },
+                onDragEnd = {
+                    // Like turning pages: drag left for the later year, right for the earlier one.
+                    val target = if (dragged <
+                        -threshold
+                    ) {
+                        history.nextYear
+                    } else if (dragged > threshold) {
+                        history.previousYear
+                    } else {
+                        null
+                    }
+                    target?.let(onSelectYear)
+                },
+                onHorizontalDrag = { change, amount ->
+                    change.consume()
+                    dragged += amount
+                }
+            )
+        }
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             YearArrow(
                 icon = R.drawable.ic_chevron_left,
@@ -231,7 +301,7 @@ private fun YearCard(history: History, onSelectYear: (Int) -> Unit, modifier: Mo
             contentAlignment = Alignment.Center,
             label = "year"
         ) { summary ->
-            YearTotals(summary)
+            YearTotals(summary, history.stats.previousTotal.takeIf { summary.year == history.year })
         }
     }
 }
@@ -251,7 +321,7 @@ private fun YearArrow(
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun YearTotals(summary: YearSummary) {
+private fun YearTotals(summary: YearSummary, previousTotal: Int?) {
     val spacing = HammockTheme.spacing
     val scheme = MaterialTheme.colorScheme
     Column(
@@ -265,16 +335,29 @@ private fun YearTotals(summary: YearSummary) {
                 .testTag(HistoryTestTags.TOTAL)
                 .semantics(mergeDescendants = true) {}
         ) {
-            Text(
-                summary.total.toString(),
-                style = MaterialTheme.typography.displayLargeEmphasized,
-                color = scheme.primary
-            )
+            CountUp(summary.total) { shown ->
+                Text(
+                    shown.toString(),
+                    style = MaterialTheme.typography.displayLargeEmphasized,
+                    color = scheme.primary
+                )
+            }
             Text(
                 pluralStringResource(R.plurals.history_total_label, summary.total),
                 style = MaterialTheme.typography.titleSmall,
                 color = scheme.onSurfaceVariant
             )
+            previousTotal?.let { before ->
+                val change = summary.total - before
+                Pill(
+                    when {
+                        change > 0 -> stringResource(R.string.history_vs_more, change, summary.year - 1)
+                        change < 0 -> stringResource(R.string.history_vs_fewer, -change, summary.year - 1)
+                        else -> stringResource(R.string.history_vs_same, summary.year - 1)
+                    },
+                    Modifier.padding(top = spacing.sm)
+                )
+            }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm), modifier = Modifier.fillMaxWidth()) {
             MediaTypeNavOrder.forEach { type ->
@@ -372,6 +455,10 @@ private fun monthName(date: LocalDate): String {
 }
 
 private val TILE_CORNER = 16.dp
+private val SWIPE_THRESHOLD = 72.dp
+
+/** Year card, stat tiles, month chart and highlights sit above the months. */
+private const val LEADING_ITEMS = 4
 private val TILE_ICON = 20.dp
 
 @PreviewLightDark

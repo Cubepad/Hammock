@@ -195,3 +195,34 @@ Picked from three identity directions. Each saved title is drawn as the object i
 - *The harsh change:* the sky ran straight to a sharp peak at the horizon, then dropped to the background in about 350 px. That read as a band.
 - *Smooth joins:* the gradient is now 48 stops, with each stretch eased (smoothstep), so no two bands meet at a corner.
 - *Longer fade:* the sky runs 176 dp past the header instead of 96 dp, so the fade into the page is gentler.
+
+## Round 8: widget, yearly stats and the release calendar (14 Dec 2026)
+
+**Now widget** (`ui/widget/NowWidget.kt`)
+- Items sit in frosted, grouped rows on the sunset sky, with large outer corners and small inner ones, like the app's lists.
+- Every item has a round step button that runs the same quick step as the Continue cards: next episode, +10 pages or +5%. It turns into a tick once that step finishes the item. Tapping anywhere else opens the item.
+- The widget sizes itself exactly (`SizeMode.Exact`): as many rows as the height fits, up to three. Below 220 dp wide, it shows the poster on its own with the step button in the corner.
+- The empty state uses the app's sunset disc and two lines. The widget picker's preview shows the new rows.
+
+**History stats** (`domain/rules/HistoryRules.kt`, `ui/history/HistoryStats.kt`)
+- *The year:*
+  - The total counts up.
+  - A pill compares it with the year before, for example "4 more than 2025", when there is history for that year.
+  - Swiping the year card changes the year.
+- *Stat tiles:* pages read, episodes watched, average rating and best streak (weeks in a row with a finish). Tap a tile to see a fact about it, such as pages a day, how tall the stack of books would be, or when the streak ran.
+- *Month by month:* twelve bars that grow on a spring. Tap one to see that month's count and scroll to its titles. Months still to come are faint.
+- *Highlights:* a row you can swipe: top rated, quickest finish, longest book, the author or studio you came back to most, and your top genre.
+- *Limits:*
+  - Everything is worked out from what you finished that calendar year, so it starts over each January.
+  - Pages and episodes count a whole book or show on the day it was finished, since the library doesn't log daily progress.
+  - There are no watching hours, as asked.
+
+**Coming up** (`domain/rules/UpcomingRules.kt`, `ui/calendar/`)
+- A month grid where release days show the poster of what comes out, with "+2" when more come out the same day. Today is ringed, and days that have passed are faint.
+- Below the grid, the month's releases day by day, with "Today", "Tomorrow" or "In 5 days" on the next fortnight. Tap a day to jump to it. Use the arrows or swipe to change month.
+- *What it shows:* titles you want or are in the middle of that aren't out yet, and new episodes of shows you haven't dropped. A premiere shows once, not also as episode 1. Episodes come from a new `TvEpisodeDao.observeAiringFrom` query. This isn't a schema change.
+- *Where to find it:* the calendar button in Home's header.
+
+**Tests:** 177 pass, 9 of them new:
+- `YearStatsTest`: totals, months, highlights, the year-before comparison, days counted, streaks;
+- `UpcomingRulesTest`: days and months, premieres shown once, an empty calendar.

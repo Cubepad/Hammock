@@ -377,6 +377,66 @@
     <string name="history_previous_year">Previous year</string>
     <string name="history_next_year">Next year</string>
     <string name="history_finished_on">Finished %1$s</string>
+    <string name="history_vs_more">%1$d more than %2$d</string>
+    <string name="history_vs_fewer">%1$d fewer than %2$d</string>
+    <string name="history_vs_same">Same as %1$d</string>
+    <string name="history_swipe_hint">Swipe to change year</string>
+    <string name="stats_show_more">Show more</string>
+    <string name="stats_show_less">Show the number</string>
+    <string name="stats_pages_label">pages read</string>
+    <plurals name="stats_pages_day">
+        <item quantity="one">About %d page a day</item>
+        <item quantity="other">About %d pages a day</item>
+    </plurals>
+    <plurals name="stats_pages_week">
+        <item quantity="one">About %d page a week</item>
+        <item quantity="other">About %d pages a week</item>
+    </plurals>
+    <string name="stats_pages_stack">A stack about %s cm tall</string>
+    <string name="stats_episodes_label">episodes watched</string>
+    <string name="stats_episodes_source">Counted from the shows you finished</string>
+    <plurals name="stats_episodes_week">
+        <item quantity="one">About %d a week</item>
+        <item quantity="other">About %d a week</item>
+    </plurals>
+    <plurals name="stats_episodes_month">
+        <item quantity="one">About %d a month</item>
+        <item quantity="other">About %d a month</item>
+    </plurals>
+    <string name="stats_rating_label">average rating</string>
+    <plurals name="stats_rating_fact">
+        <item quantity="one">From %d rating</item>
+        <item quantity="other">From %d ratings</item>
+    </plurals>
+    <string name="stats_streak_label">best streak</string>
+    <plurals name="stats_streak_value">
+        <item quantity="one">%d week</item>
+        <item quantity="other">%d weeks</item>
+    </plurals>
+    <string name="stats_streak_fact">Something finished every week, %1$s to %2$s</string>
+    <string name="stats_months_title">Month by month</string>
+    <string name="stats_busiest">Busiest: %1$s</string>
+    <plurals name="stats_month_count">
+        <item quantity="one">%2$d finished in %1$s</item>
+        <item quantity="other">%2$d finished in %1$s</item>
+    </plurals>
+    <string name="stats_month_none">Nothing finished in %1$s</string>
+    <string name="stats_month_jump">Show %1$s</string>
+    <string name="stats_highlights_title">Highlights</string>
+    <string name="stats_top_rated">Top rated</string>
+    <string name="stats_quickest">Quickest finish</string>
+    <string name="stats_quickest_same_day">Same day</string>
+    <plurals name="stats_quickest_days">
+        <item quantity="one">In %d day</item>
+        <item quantity="other">In %d days</item>
+    </plurals>
+    <string name="stats_longest_book">Longest book</string>
+    <string name="stats_top_creator">Most from</string>
+    <string name="stats_top_genre">Top genre</string>
+    <plurals name="stats_titles">
+        <item quantity="one">%d title</item>
+        <item quantity="other">%d titles</item>
+    </plurals>
     <string name="history_empty_title">Nothing finished yet</string>
     <string name="history_empty_body">When you finish a movie, show, game or book, it lands here with the date, month by month.</string>
 
@@ -461,9 +521,35 @@
     </plurals>
 
     <!-- Widget -->
+    <string name="calendar_title">Coming up</string>
+    <string name="calendar_open">Release calendar</string>
+    <plurals name="calendar_subtitle">
+        <item quantity="one">%d release ahead</item>
+        <item quantity="other">%d releases ahead</item>
+    </plurals>
+    <string name="calendar_previous_month">Previous month</string>
+    <string name="calendar_next_month">Next month</string>
+    <string name="calendar_today">Today</string>
+    <string name="calendar_tomorrow">Tomorrow</string>
+    <plurals name="calendar_in_days">
+        <item quantity="one">In %d day</item>
+        <item quantity="other">In %d days</item>
+    </plurals>
+    <string name="calendar_premiere">Series premiere</string>
+    <string name="calendar_release_day">Release day</string>
+    <string name="calendar_episode">%1$s, %2$s</string>
+    <plurals name="calendar_day_releases">
+        <item quantity="one">%1$s, %2$d release</item>
+        <item quantity="other">%1$s, %2$d releases</item>
+    </plurals>
+    <string name="calendar_show_day">Show this day</string>
+    <string name="calendar_empty_title">Nothing coming up</string>
+    <string name="calendar_empty_body">Add a movie, show, game or book that isn\'t out yet and its release day shows up here, along with new episodes of shows you follow.</string>
+    <string name="calendar_empty_month">Nothing comes out this month. Swipe or use the arrows to see other months.</string>
     <string name="widget_description">What you are watching, reading and playing now</string>
     <string name="widget_now">Now</string>
-    <string name="widget_empty">Nothing on the go. Start something in Hammock and it shows up here.</string>
+    <string name="widget_empty_title">Nothing on the go</string>
+    <string name="widget_empty">Start something in Hammock and it shows up here.</string>
     <string name="widget_open_app">Open Hammock</string>
     <!-- Keepsakes: the stamp printed on a finished title, with the day it was finished. -->
     <string name="stamp_movie">Seen %1$s</string>

@@ -3,6 +3,7 @@ package app.hammock.data.local
 import androidx.room.Dao
 import androidx.room.Query
 import androidx.room.Upsert
+import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
 
 data class WatchedCountRow(val itemId: Long, val watched: Int, val total: Int)
@@ -26,6 +27,10 @@ interface TvEpisodeDao {
         """
     )
     fun observeWatchedCounts(): Flow<List<WatchedCountRow>>
+
+    /** Regular episodes airing on or after [from], soonest first, for the release calendar. */
+    @Query("SELECT * FROM tv_episodes WHERE season > 0 AND airDate >= :from ORDER BY airDate, season, episode")
+    fun observeAiringFrom(from: LocalDate): Flow<List<TvEpisodeEntity>>
 
     @Query("SELECT * FROM tv_episodes WHERE itemId = :itemId AND season = :season ORDER BY episode")
     suspend fun getSeason(itemId: Long, season: Int): List<TvEpisodeEntity>

@@ -147,6 +147,7 @@ fun HomeRoute(
     onOpenLists: () -> Unit,
     onOpenList: (Long) -> Unit,
     onOpenHistory: () -> Unit = {},
+    onOpenCalendar: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
     homeViewModel: HomeViewModel = hiltViewModel(),
     searchViewModel: SearchViewModel = hiltViewModel()
@@ -166,6 +167,7 @@ fun HomeRoute(
             onOpenLists = onOpenLists,
             onOpenList = onOpenList,
             onOpenHistory = onOpenHistory,
+            onOpenCalendar = onOpenCalendar,
             onOpenSettings = onOpenSettings,
             onQuickStep = homeViewModel::quickStep,
             onBudget = homeViewModel::setBudget,
@@ -194,6 +196,7 @@ data class HomeActions(
     val onOpenLists: () -> Unit = {},
     val onOpenList: (Long) -> Unit = {},
     val onOpenHistory: () -> Unit = {},
+    val onOpenCalendar: () -> Unit = {},
     val onOpenSettings: () -> Unit = {},
     val onQuickStep: (MediaItem) -> Unit = {},
     val onBudget: (TimeBudget) -> Unit = {},
@@ -272,6 +275,11 @@ fun HomeScreen(
                     },
                     collapse = collapse,
                     actions = {
+                        ChromeButton(
+                            R.drawable.ic_calendar_month,
+                            stringResource(R.string.calendar_open),
+                            actions.onOpenCalendar
+                        )
                         ChromeButton(
                             R.drawable.ic_history,
                             stringResource(R.string.history_title),

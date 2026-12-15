@@ -17,6 +17,7 @@ import app.hammock.domain.rules.EpisodeRef
 import app.hammock.domain.rules.ProgressRules
 import java.time.Clock
 import java.time.Instant
+import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
@@ -74,6 +75,10 @@ class ProgressRepository @Inject constructor(
 
     fun observeEpisodes(itemId: Long): Flow<List<TvEpisode>> =
         episodeDao.observe(itemId).map { it.map(TvEpisodeEntity::toDomain) }
+
+    /** Episodes of every show airing on or after [from], soonest first. */
+    fun observeAiringFrom(from: LocalDate): Flow<List<TvEpisode>> =
+        episodeDao.observeAiringFrom(from).map { it.map(TvEpisodeEntity::toDomain) }
 
     // region TV
 

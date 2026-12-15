@@ -9,10 +9,11 @@ Hammock is a native Android app built with Kotlin, Jetpack Compose and Material 
 - **Home** shows what you're in the middle of, with one tap to log the next episode, pages read or hours played. It also has **Tonight**, which picks something that fits the time you have, your lists, and what's popular this week.
 - **Shelves** for movies, TV, games and books, each split into Want to, In progress and Finished. Titles you want that aren't out yet show a countdown ("Out in 3 days", "Out Mar 11").
 - **Item pages** show the poster, details, status, progress (episodes, pages or hours), a rating and a note. TV shows have a full episode list, by season.
-- **History** lists what you finished, a year at a time.
+- **History** lists what you finished, a year at a time, with that year's stats: pages read, episodes, average rating, your best weekly streak, a month-by-month chart and highlights. Stats start over each calendar year, and you can swipe back to earlier years.
+- **Coming up** is a release calendar. It shows titles you want that aren't out yet and new episodes of shows you follow, with posters on their release days.
 - **Lists** are your own collections, across all four media types.
 - **Release alerts** (optional, off by default) send a weekly notification for followed movies and games that come out, and for shows that get new episodes.
-- **The Now widget** puts what you're in the middle of on your home screen.
+- **The Now widget** puts what you're in the middle of on your home screen, with a button to log the next episode, pages or progress without opening the app.
 - **Export and import** keep a backup of your library as a file.
 
 ## Data sources
