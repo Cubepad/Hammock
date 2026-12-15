@@ -1,7 +1,7 @@
 package app.hammock.ui.navigation
 
 import android.content.Context
-import androidx.activity.BackEventCompat
+import android.view.RoundedCorner
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterExitState
@@ -9,22 +9,17 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.EaseOutCubic
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.animateDp
-import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -53,7 +48,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -64,22 +58,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.NavBackStackEntry
-import androidx.navigation.NavController
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -101,12 +95,12 @@ import app.hammock.ui.history.HistoryRoute
 import app.hammock.ui.home.HomeRoute
 import app.hammock.ui.lists.ListDetailRoute
 import app.hammock.ui.lists.ListsRoute
+import app.hammock.ui.motion.LocalEntranceEnabled
 import app.hammock.ui.motion.reduceMotion
 import app.hammock.ui.settings.AboutScreen
 import app.hammock.ui.settings.LicencesScreen
 import app.hammock.ui.settings.SettingsRoute
 import app.hammock.ui.shelf.ShelfRoute
-import app.hammock.ui.theme.HammockTheme
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlin.math.abs
@@ -266,15 +260,27 @@ fun HammockApp(
                 NavHost(
                     navController = navController,
                     startDestination = HomeDestination,
-                    // Google's full-screen predictive back spec, driven by the system gesture
-                    // through NavHost (see PageMotion). Without it NavHost only shrinks the page
-                    // to 70% and then drops it, with no fade.
-                    enterTransition = { if (still) fadeIn() else PageMotion.enter },
-                    exitTransition = { if (still) fadeOut() else PageMotion.exit },
-                    popEnterTransition = { if (still) fadeIn() else PageMotion.popEnter },
-                    popExitTransition = { if (still) fadeOut() else PageMotion.popExit },
-                    predictivePopEnterTransition = { if (still) fadeIn() else PageMotion.popEnter },
-                    predictivePopExitTransition = { if (still) fadeOut() else PageMotion.popExit }
+                    // Tabs are peers, so moving between them (including back to Home) is a plain
+                    // crossfade. Pages use Google's full-screen back motion. See PageMotion. The
+                    // system gesture drives both through NavHost.
+                    enterTransition = {
+                        when {
+                            still -> fadeIn()
+                            betweenTabs() -> PageMotion.tabEnter
+                            else -> PageMotion.enter
+                        }
+                    },
+                    exitTransition = {
+                        when {
+                            still -> fadeOut()
+                            betweenTabs() -> ExitTransition.KeepUntilTransitionsFinished
+                            else -> PageMotion.exit
+                        }
+                    },
+                    popEnterTransition = { popEnter(still) },
+                    popExitTransition = { popExit(still) },
+                    predictivePopEnterTransition = { popEnter(still) },
+                    predictivePopExitTransition = { popExit(still) }
                 ) {
                     screen<HomeDestination> {
                         HomeRoute(
@@ -417,19 +423,67 @@ fun HammockApp(
     }
 }
 
-/** A destination on its own opaque page, so the crossfade never shows two screens' content mixed. */
+/**
+ * A destination on its own opaque page. While a page (not a tab) is smaller than the screen, its
+ * corners are rounded like the display's own, the way the system rounds a window going back. They
+ * are fully round from the first frame: at full size the display's corners hide them.
+ */
 private inline fun <reified T : Any> NavGraphBuilder.screen(noinline content: @Composable () -> Unit) {
-    composable<T> {
+    composable<T> { entry ->
+        val isPage = entry.destination.topTab() == null
+        // A tab only cascades its content in when the app opens on it, never during a switch.
+        val cascade = remember { isPage || transition.currentState == EnterExitState.Visible }
+        val rounded = if (isPage) displayCornerRadius() else 0.dp
+        val corner by transition.animateDp(
+            transitionSpec = {
+                val arriving = targetState == EnterExitState.Visible
+                if (arriving) PageMotion.scale() else snap()
+            },
+            label = "page-corner"
+        ) { if (it == EnterExitState.Visible) 0.dp else rounded }
         Box(
             Modifier
                 .fillMaxSize()
+                .graphicsLayer {
+                    clip = corner > 0.dp
+                    shape = RoundedCornerShape(corner)
+                }
                 .background(MaterialTheme.colorScheme.background)
-        ) { content() }
+        ) {
+            CompositionLocalProvider(LocalEntranceEnabled provides cascade, content = content)
+        }
     }
 }
 
+/** The display's corner radius, or [MIN_PAGE_CORNER] on a screen with square or barely round corners. */
+@Composable
+private fun displayCornerRadius(): Dp {
+    val view = LocalView.current
+    val density = LocalDensity.current
+    return remember(view, density) {
+        val radius = view.rootWindowInsets?.getRoundedCorner(RoundedCorner.POSITION_TOP_LEFT)?.radius ?: 0
+        with(density) { radius.toDp() }.coerceAtLeast(MIN_PAGE_CORNER)
+    }
+}
+
+/** True when both ends of the move are tabs on the floating bar. */
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.betweenTabs() =
+    initialState.destination.topTab() != null && targetState.destination.topTab() != null
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.popEnter(still: Boolean) = when {
+    still -> fadeIn()
+    betweenTabs() -> PageMotion.tabPopEnter
+    else -> PageMotion.popEnter
+}
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.popExit(still: Boolean) = when {
+    still -> fadeOut()
+    betweenTabs() -> PageMotion.tabPopExit
+    else -> PageMotion.popExit
+}
+
 /**
- * Moves between screens, as a fade-through. The numbers are Google's motion spec for predictive
+ * Moves between screens. Pages use a fade-through, tabs a crossfade. The page numbers are Google's motion spec for predictive
  * back on full-screen surfaces (developer.android.com, "Predictive back" design guide):
  * - the leaving screen scales from 100% to 90% and has faded out by 35% of the way;
  * - the arriving screen fades in from 35% and settles from 110% to 100%;
@@ -439,16 +493,20 @@ private inline fun <reified T : Any> NavGraphBuilder.screen(noinline content: @C
  * progress); letting go plays the rest, and cancelling plays them backwards. A tap on back or the
  * arrow plays the same thing on its own, so back always looks one way. Going forward is the mirror
  * image: the new screen grows in from 90% while the old one fades and grows slightly.
+ *
+ * Between tabs, whichever tab is on top fades over the other one, which stays solid underneath, so
+ * the crossfade never dips towards the background halfway through.
  */
 private object PageMotion {
     private const val DURATION_MS = 350
     private const val FADE_OUT_MS = DURATION_MS * 35 / 100
     private const val FADE_IN_MS = DURATION_MS - FADE_OUT_MS
+    private const val TAB_MS = 220
     private const val SMALL = 0.9f
     private const val LARGE = 1.1f
     private val SystemBack = CubicBezierEasing(0.1f, 0.1f, 0f, 1f)
 
-    private fun <T> scale() = tween<T>(DURATION_MS, easing = SystemBack)
+    fun <T> scale() = tween<T>(DURATION_MS, easing = SystemBack)
     private fun <T> fadeOutSpec() = tween<T>(FADE_OUT_MS, easing = LinearEasing)
     private fun <T> fadeInSpec() = tween<T>(FADE_IN_MS, delayMillis = FADE_OUT_MS, easing = LinearEasing)
 
@@ -457,12 +515,17 @@ private object PageMotion {
     val exit: ExitTransition = scaleOut(scale(), targetScale = LARGE) + fadeOut(fadeOutSpec())
     val enter: EnterTransition = scaleIn(scale(), initialScale = SMALL) + fadeIn(fadeInSpec())
 
+    val tabEnter: EnterTransition = fadeIn(tween(TAB_MS))
+    val tabPopEnter: EnterTransition = EnterTransition.None
+    val tabPopExit: ExitTransition = fadeOut(tween(TAB_MS))
+
     val barEnter: EnterTransition =
         slideInVertically(tween(FADE_IN_MS, delayMillis = FADE_OUT_MS, easing = SystemBack)) { it / 2 } +
             fadeIn(fadeInSpec())
     val barExit: ExitTransition = fadeOut(fadeOutSpec())
 }
 
+private val MIN_PAGE_CORNER = 28.dp
 private val BAR_GAP = 12.dp
 private const val BAR_SCRIM_SOLID_FROM = 0.55f
 private const val BAR_SCRIM_ALPHA = 0.92f

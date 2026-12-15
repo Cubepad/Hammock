@@ -257,3 +257,11 @@ NavHost still seeks the transition with the system gesture. Letting go plays the
 - release: no frame where the page pops out;
 - cancel: the page returns intact;
 - the back arrow.
+
+## Round 11: tabs as peers, rounded pages (14 Dec 2026)
+
+- **Tabs crossfade.** Switching tabs, or going back from a tab to Home, is a 220 ms crossfade with no scaling. The tab on top fades over the other, which stays solid, so the screen doesn't darken halfway.
+- **Pages have rounded corners while they animate.** The radius is the display's own (28 dp at least), from the first frame of the gesture.
+- **List entrances play once.** They used to replay on every return, so a back swipe or tab switch showed items still sliding in. They now play on the first visit to a page, and on the tab the app opens on, but never during a tab switch.
+
+Checked on the emulator with animations slowed 10x: tab taps, back from a tab to Home, back from an item to the tab it was opened from, and back from Home, which shows the system's own back-to-home preview.

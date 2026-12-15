@@ -15,7 +15,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
@@ -90,15 +92,26 @@ fun Modifier.springyClickable(
 }
 
 /**
+ * False while a screen arrives by crossfade (a tab switch): its content must already be in place,
+ * or the fade would show every item twice, once here and once sliding in.
+ */
+val LocalEntranceEnabled = staticCompositionLocalOf { true }
+
+/**
  * Rises and fades in once when first shown, a little after the item before it, so sections and
- * grids arrive as a gentle cascade.
+ * grids arrive as a gentle cascade. It doesn't play again when you come back to the screen: the
+ * back gesture previews that screen, so it has to be complete from the first frame.
  */
 @Composable
 fun Modifier.entrance(index: Int): Modifier {
     if (reduceMotion()) return this
-    val progress = remember { Animatable(0f) }
+    val enabled = LocalEntranceEnabled.current
+    var played by rememberSaveable { mutableStateOf(false) }
+    val progress = remember { Animatable(if (played || !enabled) 1f else 0f) }
     val rise = with(LocalDensity.current) { ENTRANCE_RISE.toPx() }
     LaunchedEffect(Unit) {
+        played = true
+        if (progress.value == 1f) return@LaunchedEffect
         delay(index.coerceIn(0, MAX_STAGGERED) * STAGGER_MS)
         progress.animateTo(1f, spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessLow))
     }
