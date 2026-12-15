@@ -243,6 +243,7 @@ fun HammockApp(
     }
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentTab = backStackEntry?.destination?.topTab()
+    val still = reduceMotion()
     val barInset = FloatingBarSpace + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     val shelfTab: @Composable (MediaType) -> Unit = { type ->
@@ -264,9 +265,16 @@ fun HammockApp(
             Box(Modifier.fillMaxSize()) {
                 NavHost(
                     navController = navController,
-                    startDestination = HomeDestination
-                    // No custom transitions: Navigation Compose's own crossfade runs for every
-                    // move, and the system drives it during the predictive back gesture.
+                    startDestination = HomeDestination,
+                    // Google's full-screen predictive back spec, driven by the system gesture
+                    // through NavHost (see PageMotion). Without it NavHost only shrinks the page
+                    // to 70% and then drops it, with no fade.
+                    enterTransition = { if (still) fadeIn() else PageMotion.enter },
+                    exitTransition = { if (still) fadeOut() else PageMotion.exit },
+                    popEnterTransition = { if (still) fadeIn() else PageMotion.popEnter },
+                    popExitTransition = { if (still) fadeOut() else PageMotion.popExit },
+                    predictivePopEnterTransition = { if (still) fadeIn() else PageMotion.popEnter },
+                    predictivePopExitTransition = { if (still) fadeOut() else PageMotion.popExit }
                 ) {
                     screen<HomeDestination> {
                         HomeRoute(
@@ -341,8 +349,8 @@ fun HammockApp(
                 // Lists fade out under the floating bar instead of running into it.
                 AnimatedVisibility(
                     visible = currentTab != null,
-                    enter = fadeIn(),
-                    exit = fadeOut(),
+                    enter = PageMotion.barEnter,
+                    exit = PageMotion.barExit,
                     modifier = Modifier.align(Alignment.BottomCenter)
                 ) {
                     val background = MaterialTheme.colorScheme.background
@@ -362,8 +370,10 @@ fun HammockApp(
 
                 AnimatedVisibility(
                     visible = currentTab != null,
-                    enter = slideInVertically { it * 2 } + fadeIn(),
-                    exit = slideOutVertically { it * 2 } + fadeOut(),
+                    // The bar fades in with the screen it belongs to, after the page above has
+                    // faded out, so it never sits on top of a page that is leaving.
+                    enter = PageMotion.barEnter,
+                    exit = PageMotion.barExit,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .navigationBarsPadding()
@@ -416,6 +426,41 @@ private inline fun <reified T : Any> NavGraphBuilder.screen(noinline content: @C
                 .background(MaterialTheme.colorScheme.background)
         ) { content() }
     }
+}
+
+/**
+ * Moves between screens, as a fade-through. The numbers are Google's motion spec for predictive
+ * back on full-screen surfaces (developer.android.com, "Predictive back" design guide):
+ * - the leaving screen scales from 100% to 90% and has faded out by 35% of the way;
+ * - the arriving screen fades in from 35% and settles from 110% to 100%;
+ * - scale follows the system's own back curve, (0.1, 0.1, 0, 1).
+ *
+ * During a back swipe the system drives these by the finger (NavHost seeks them with the gesture's
+ * progress); letting go plays the rest, and cancelling plays them backwards. A tap on back or the
+ * arrow plays the same thing on its own, so back always looks one way. Going forward is the mirror
+ * image: the new screen grows in from 90% while the old one fades and grows slightly.
+ */
+private object PageMotion {
+    private const val DURATION_MS = 350
+    private const val FADE_OUT_MS = DURATION_MS * 35 / 100
+    private const val FADE_IN_MS = DURATION_MS - FADE_OUT_MS
+    private const val SMALL = 0.9f
+    private const val LARGE = 1.1f
+    private val SystemBack = CubicBezierEasing(0.1f, 0.1f, 0f, 1f)
+
+    private fun <T> scale() = tween<T>(DURATION_MS, easing = SystemBack)
+    private fun <T> fadeOutSpec() = tween<T>(FADE_OUT_MS, easing = LinearEasing)
+    private fun <T> fadeInSpec() = tween<T>(FADE_IN_MS, delayMillis = FADE_OUT_MS, easing = LinearEasing)
+
+    val popExit: ExitTransition = scaleOut(scale(), targetScale = SMALL) + fadeOut(fadeOutSpec())
+    val popEnter: EnterTransition = scaleIn(scale(), initialScale = LARGE) + fadeIn(fadeInSpec())
+    val exit: ExitTransition = scaleOut(scale(), targetScale = LARGE) + fadeOut(fadeOutSpec())
+    val enter: EnterTransition = scaleIn(scale(), initialScale = SMALL) + fadeIn(fadeInSpec())
+
+    val barEnter: EnterTransition =
+        slideInVertically(tween(FADE_IN_MS, delayMillis = FADE_OUT_MS, easing = SystemBack)) { it / 2 } +
+            fadeIn(fadeInSpec())
+    val barExit: ExitTransition = fadeOut(fadeOutSpec())
 }
 
 private val BAR_GAP = 12.dp

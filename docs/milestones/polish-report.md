@@ -236,3 +236,24 @@ Picked from three identity directions. Each saved title is drawn as the object i
   - the summary line folds away as you scroll, instead of only fading, so the collapsed greeting sits centred on the buttons;
   - the title shrinks to 80% instead of 70%;
   - the title's line height is trimmed so its letters centre on the buttons.
+
+## Round 10: predictive back, fixed properly (14 Dec 2026)
+
+**What was wrong.** Round 9 left Navigation Compose's own defaults in place. The 2.10.2 source has two problems:
+- `predictivePopExitTransition` is only `scaleOut(targetScale = 0.7f)`, with no fade. During a swipe the page shrank as a square-cornered, fully opaque block. On release it kept shrinking, then disappeared in a single frame when the transition ended. With animations slowed 6×, the frames showed the page at about 75% in one capture and gone in the next.
+- Taps on back, the back arrow and forward moves were a 700 ms crossfade.
+
+The floating bar, which sits outside the NavHost, also slid in over the leaving page as soon as you let go.
+
+**Fix.** NavHost now gets Google's motion spec for predictive back on full-screen surfaces, from the "Predictive back" design guide on developer.android.com, through its own transition parameters:
+- the leaving screen scales from 100% to 90% and fades out by 35% of the gesture;
+- the arriving screen fades in from 35% and settles from 110% to 100%;
+- scale follows the system back curve, (0.1, 0.1, 0, 1).
+
+NavHost still seeks the transition with the system gesture. Letting go plays the rest, and cancelling plays it backwards. The back arrow and button play the same motion, and going forward is its mirror image. The floating bar and its scrim fade in with the arriving screen, after the leaving one has gone. Reduce motion keeps plain fades. No custom back handling was added: the only `BackHandler`s are still the two that close search.
+
+**Checked on the emulator, with animations slowed 6×:**
+- mid-swipe;
+- release: no frame where the page pops out;
+- cancel: the page returns intact;
+- the back arrow.
