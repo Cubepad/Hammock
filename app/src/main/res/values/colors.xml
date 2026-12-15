@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Window background before Compose draws; matches the sunset background role. -->
+    <color name="window_background">#FFFFF6EF</color>
+    <!-- The tangerine accent (the theme's primary), for the notification icon tint. -->
+    <color name="hammock_tangerine">#FFB33F0C</color>
+</resources>

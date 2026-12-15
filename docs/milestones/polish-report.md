@@ -1,0 +1,197 @@
+# Polish and redesign pass
+
+A pass on how Hammock looks and moves, after "it doesn't look or feel polished" and "settings menu isn't good". The sunset sky, fonts, accent colour and floating icon bar are unchanged. No new libraries and no Room changes.
+
+## What changed
+
+### Navigation and back gesture
+- **Moving between tabs (and back from a tab to Home)** is now a quick fade-through: no card, corners, shadow or dim. The predictive-back card is only used for real pages.
+- **Back on a page** (item, list, History, Settings, About, Licences): the page shrinks to 0.9 with 28 dp corners that appear at once, moves a little toward your finger, and casts a lighter shadow (8 dp, was 24 dp). The screen below brightens as you swipe.
+- **Opening a page** slides it in from the right on a shared axis. Before, it used the same scale-in as a tab switch.
+- **Lists on tab screens** fade out behind the floating bar instead of running into it.
+
+### Shared pieces
+- **Page header** (Settings, History, Lists, About, Licences): the back button has its own row, and the large title sits under it on the same left edge. As you scroll, the large title folds away and a small title fades in next to the back button. This removes the large gap under the header.
+- **Tab header**: the buttons now line up with the title instead of with the title and summary together.
+- **Scrolling under the header**: once the header has collapsed, content fades into the sky instead of being cut off at a hard edge.
+- **New empty state**: the type's icon sits on a sunset disc in front of two faint poster outlines, with a title, one line and one button. It uses the theme's colours.
+- **Book tint**: moved from lavender into the sunset range (light `#FADADD`/`#6E2840`, dark `#4A1F2C`/`#F5BCC9`), as approved in the plan.
+
+### Settings
+- **Layout**: grouped rows, each with an icon on a tinted disc, a one-line summary, and a switch or chevron.
+- **Theme**: three small sky previews (System is half light, half dark), with an outline and a tick on the one in use.
+- **About Hammock** is now its own page: the app's mark and version, then each data source with its link. The TMDB logo and the exact attribution sentence are there.
+- **Version**: a small "Hammock 1.0" line at the end of Settings.
+- **Icons**: palette, bell, upload, download, info and article come from Material Icons (Apache 2.0, taken from the Android Studio install). The licences entry now reads "Material Symbols and Material Icons".
+
+### Item page
+- **Top bar**: it turns solid and takes the title exactly when the hero title reaches it. The hero title fades and lifts on its way there, so the two never overlap.
+- **Hero**: year, length and up to two genres sit as pills under the title.
+- **One action row**: a big button for the next step, with the status beside it as a button that opens the four statuses.
+  - Next steps: "Mark as watched", "Start reading", "Watched S2 · E2", "Mark as played".
+  - This replaces the four-way status card and the separate "Mark as watched" button.
+- **Description**: moved up under the actions, cut to 4 lines with More/Less, plus "Details from …".
+- **Progress and Rating**: sections with a heading rather than identical boxed cards. The episode button that duplicated the top action is gone.
+- **Lists and Note**: two grouped rows. The Note row opens a bottom sheet editor.
+- **Unsaved titles**: the title page shares the same top bar, hero and description.
+
+### Shelves
+- **Empty shelf**: the new empty state with a "Search {type}" button, which focuses the search field. Under it, a **Popular this week** row with one-tap add.
+- **Shelf with fewer than 4 items**: the popular row shows under your items too. It comes from the same popular endpoints Home already uses. If it fails, the row is left out.
+
+### Home, Lists, History, Search
+- **Continue card**: title, progress and the step button are grouped and centred next to the poster, with no dead gap.
+- **Lists**: with fewer than 4 lists, a dashed "New list" tile sits in the grid, so one list never stands alone. From 4 lists up, the floating button comes back.
+- **History**: uses the new empty state.
+- **Search hint** on Home is "Search everything", so it fits on one line.
+- **Search before you type**:
+  - It shows your recent searches. Tap one to run it again, or Clear to remove them all.
+  - A search is saved when it leads somewhere: you open, save or file a title from it. Up to 8 are kept, newest first, with no repeats.
+  - They're stored on the phone in the settings DataStore (`recent_searches`) and never sent anywhere.
+
+## Left out of the plan
+- **Last export date in the Export summary**: not done. It needs a settings-model change, and the shorter summary already reads well.
+- **"New list" tile on Home's lists row**: not done. Home has no create-list action, so it would need new plumbing. The Lists screen has the tile.
+- **Type chips and a popular strip on the idle search screen**: not done. Home already shows popular titles, and the shelves now do too.
+
+## Checks
+- **Build:** ktlint passed; debug and release builds succeeded.
+- **Unit tests:** 162 passed, 0 failed. That includes 5 new tests for the recent-searches rules (newest first, no repeats ignoring case and spaces, at most 8, blank searches ignored, saving and loading).
+  - The status test now goes through "Start reading", then "Mark as read", then the status menu.
+  - The tint contrast test checks the new book colours.
+- **On the emulator (dark mode):**
+  - Back from a tab is a plain crossfade. Back from an item page is the card.
+  - The item page's top bar takes the title with no overlap.
+  - Settings, About, the empty Games shelf (with Popular this week), the sparse Movies shelf and the idle search all look right.
+- **Not checked yet:**
+  - light mode;
+  - a 200% font pass;
+  - the a11y script;
+  - the Lists and History screens on the device.
+
+  The emulator's graphics driver crashed twice during this pass, so these were left for the next session.
+
+## Round 2 (13 Dec 2026)
+
+### Fixes
+- **Empty screens:** the two grey rectangles behind the empty-state icon are gone. The icon now sits on a soft halo in the theme colour. An empty list's card shows a bookmark on a tinted panel instead of a blank poster outline.
+- **Wallpaper colours:** when it's on, the sky at the top of each page takes its colours from the wallpaper palette too, so the header matches the rest of the app. When it's off, the sunset is unchanged.
+- **Spacing:** the item page's year, length and genre pills now have a gap between rows.
+- **Predictive back on pages:**
+  - The page stays fully visible for the whole drag and only fades in the last moment, when you let go.
+  - The page underneath slides in slightly as you drag, instead of sitting still.
+  - Scaling follows a softer curve.
+- **Tapping the tab you're on:** closes search and scrolls back to the top of that tab. Before, it left you in search.
+- **Recent searches:** trailing punctuation is trimmed, so "avatar." and "avatar" count as the same search.
+
+### New
+- **Mark a whole season:** a "Mark season watched" button above the episode list, which becomes "Untick season" once the season is done.
+- **Episode stills:** an image button beside it shows each episode's still from TMDB. The list stays text-only by default. The choice is kept in settings (`episode_stills`). Stills are fetched on request and kept in memory only, not stored.
+- **Undo:** the snackbar after an action now has Undo, for:
+  - Next episode, +pages and +% (Home and shelves);
+  - status changes;
+  - watched episodes, "watched up to here" and whole seasons;
+  - saving to lists;
+  - adding from search, where the snackbar also offers Lists to file the new title.
+
+  Undo puts back the item's status, dates, progress and episode ticks as they were. There's no database schema change.
+
+### Checks
+- ktlint passed; debug and release builds succeeded; 162 unit tests passed.
+- On the emulator (dark mode), these were checked: the episode list with and without stills, marking a season and undoing it, the back gesture mid-drag, wallpaper colours in the sky, the empty list card, and tapping the current tab while searching.
+- **Not checked:** light mode for the new pieces, and undo for list changes on the device.
+
+## Round 3: Keepsakes (13 Dec 2026)
+
+Picked from three identity directions. Each saved title is drawn as the object it is, and finishing it prints a dated stamp. Discovery (popular, search) stays as plain posters: a title becomes a keepsake once it's yours. Colours, fonts, the sky and the nav bar are unchanged. Everything lives in `ui/components/Keepsakes.kt`.
+
+- **Movies are tickets:** the poster, a dashed tear line with a notch bitten out of each side, and a stub with the title and the year, or the stamp ("Seen Dec 13"). On the item page, the hero is the ticket, with "Admit one" until you've seen it.
+- **Shows are box sets:** the poster in a frame with the episode strip along the bottom, one block per episode (up to 12 blocks; longer shows share them out). On the item page, the episode strip replaces the wavy bar: watched episodes filled, the next one outlined.
+- **Books have pages:** the cover with a spine crease and the page block showing at its edge. A book you're reading has a ribbon standing out of the top, on Home's Now card and on its page.
+- **Finished books stand on a shelf:** on the Books shelf, Finished is a row of spines in each cover's colour, thicker for longer books, with the title up the spine.
+- **Games sit in cases:** a hinged case tinted from the cover, with a header band carrying the game mark.
+- **The stamp:** "Seen", "Watched", "Read" or "Played" with the finish date, in the accent colour, on the stub or on the cover.
+
+### Checks
+- ktlint passed; debug and release builds succeeded; 162 unit tests passed. The empty-shelf test now waits for the shelf to load (it failed once under a busy run).
+- On the emulator (dark mode), these were checked:
+  - the Movies, TV and Games shelves;
+  - the movie ticket and game case item pages;
+  - the stamp on a ticket and on the Finished row (Sonic 4 was marked watched, then set back to Want; its dates are empty again, as before);
+  - the Lanterns episode strip.
+- Books, checked with a temporary Atomic Habits that was removed afterwards:
+  - the cover with its page edge;
+  - the ribbon on Home's Now card and on the item page (the ribbon, page edge and crease now grow with the book's size);
+  - the "Read Dec 13" stamp;
+  - the spine on the Finished shelf.
+- **Not checked on the device:** light mode and a 200% font size.
+
+## Round 4: Discs, finishing and "what's left" (13 Dec 2026)
+
+- **Games are discs in their sleeves** (replaces the hinged case). The cover is the sleeve. A disc tinted from the cover peeks out of its open edge, with grooves, a sheen and a centre hole, and the sleeve's shadow falls across it. When you start playing, the disc springs further out. On the item page the sleeve has the cover's glow.
+- **Choose a status when you add.** Hold + (on Popular tiles, search results and a title's page) and pick Want, Watching/Reading/Playing or Seen/Read/Played. Movies offer Want and Watched. Anything other than Want is set straight away, so Seen is stamped with today's date. A title's page also has an "Already started or finished?" link. A plain tap still adds as Want.
+- **The finish moment.** Marking a title finished presses the stamp onto the cover: it starts large and see-through, then springs into place with a small confirm vibration. After that a sheet asks "Stamped. How was it?", with stars and "Finished on": Today, Yesterday or Pick a date (future days are greyed out). Moving the date back moves the start date with it when needed.
+- **Tap the stamp** to open the same sheet ("Your stamp") and change the date or the stars.
+- **Home Now:** the first title keeps the big card. The rest are compact rows, each with a progress line and its own + step button. The Shows and Books shelves use the same stack.
+- **What's left:** cards and rows say "6 episodes left, about 5 h 45 min" or "120 pages to go". Tonight's picks give the whole run of a show on its own line ("181 episodes, about 69 h"). Times under an hour are rounded to 5 minutes, then to a quarter hour, and to the hour from 10 hours up.
+- **Smaller fixes:** the stamp on a book's, show's or game's page now hangs over the cover's bottom-left corner instead of covering the art. Lists are easier to reach: Home's "Your lists" sits above Tonight, ends with an "All lists" tile and shows as soon as you've saved anything. Each shelf header has a labelled "Lists" pill instead of a bare icon.
+
+### Checks
+- ktlint passed, the debug build succeeded, and all unit tests passed, including new tests for adding as finished, moving the finish date (never into the future) and the time rounding.
+- On the emulator, in dark mode:
+  - Phantom Blade Zero: the sleeve and disc, the disc sliding out on "Start playing", and the stamp pressing on when marked played. In the sheet, Today, Yesterday (Dec 12) and Pick a date (Dec 8) were each tried. Tapping the stamp reopened the sheet. The game was then set back to Want, which clears its dates.
+  - Dune: Part Three was added as Watched by holding + on Home ("Added as Watched"), then removed with Undo.
+  - Home Now with its big card and compact rows, and the "left" lines.
+  - Your lists with its All lists tile, and the Games shelf's Lists pill.
+- **Not checked on the device:** light mode and a 200% font size.
+
+## Round 5: Small fixes (13 Dec 2026)
+
+- **Square corners on the search skeleton:** the moving shine was painted over the whole block, corners and gaps included. It now lands only on the grey shapes, so their rounded corners show.
+- **Stamp cut off while scrolling a title's page:** fading the cover as it scrolls away cropped anything hanging past its edge, which cut the corner stamp and the glow. The fade now applies to each part separately, so nothing is cropped. The same fix applies to the rise-in animation on cards, whose shadows and stamps were briefly cropped too.
+- **Snackbars can be dismissed:** tap one, or flick it sideways or down. Its Undo and Lists buttons still work.
+- **Stamp on a shelf tile was cut off** ("WATCHED DEC"). On a narrow tile the date now drops under the word, never splits, and stays inside the frame.
+- **Caught-up shows did nothing on +:** when every episode is watched, the card says "All caught up" and the button becomes a check that marks the show watched, with Undo. A book on its last page ("On the last page") and a game at 100% get the same treatment.
+- **Hard edge under the header after going back:** the list kept its scroll position but the header came back unfolded, so content was cut off square at its edge. The header now keeps how far it was folded, on every screen that has one.
+- **Counts with zeros:** shelves no longer say "0 on the go" (just "4 saved"), an empty shelf shows no count, and Home leaves out whichever of "on the go" and "waiting" is zero.
+- **Dark theme preview:** the swatches have a hairline edge, so the dark one's corners don't disappear into the card.
+
+### Checks
+- On the emulator, in dark mode, these were checked:
+  - Loki's page mid-scroll, with the stamp whole;
+  - Loki's two-line stamp on the TV shelf;
+  - Lanterns showing "All caught up" with a check;
+  - adding Dune and tapping the snackbar away, then removing Dune and swiping that snackbar away (Dune is back out of the library).
+
+## Round 6: episode list and release dates
+
+**Episode list** (`ui/detail/ItemDetailScreen.kt`)
+- The episodes are now one rounded, grouped list, like Settings, instead of loose rows.
+- A season header shows "Season 7 · 7 of 26 watched", with the stills switch and a "Tick all" / "Untick all" text button beside it.
+- Each row has the episode number on a soft disc, or a 104 dp still with the number in its corner. Then comes the title, up to two lines, the air date, and a round tick ring at the end that fills in the accent and pops a check.
+- The next episode is tinted, says "Up next" in the accent, and its still gets an accent ring.
+- Watched stills dim to 55%, so the episodes still ahead stand out.
+- Episodes that haven't aired yet are dimmed and read "Airs Dec 20, 2026".
+- Untitled episodes read "Episode 10".
+- Finished seasons get a tick on their season chip.
+- TalkBack reads each row as one checkbox, with its label, its date and a long-press action.
+
+**Release dates on Want items**
+- `ReleaseRules.countdown` gives "Out tomorrow", "Out in N days" (under two weeks away), "Out Mar 11" (within about six months) or "Out Mar 2027" (further off). The month and day order follows the locale.
+- Want tiles on the shelves show it as their caption.
+- The item page shows "Out Mar 11, 2027" as an accent pill with a clock icon, in place of the year.
+- Tonight's picks and "Pick for me" now skip anything not out yet. `TonightRules` takes `today`.
+- New tests: the countdown boundaries, and the Tonight release filter. 168 tests pass.
+
+## Round 7: one back animation and a softer sky
+
+**Back from a page** (`ui/navigation/HammockNavHost.kt`)
+- *Cause of the "sometimes a fade":* a slow edge swipe ran the predictive-back card, but a quick flick, the back arrow or the back button ran the ordinary pop, which was a slide and a fade. Both now use the same `backExit()` / `backEnter()`. The page lifts into a rounded card, shrinks to 90%, drifts towards the finger and fades out over the last 110 ms. Meanwhile the page underneath slides out from 8% to the left and brightens.
+- *Smoother curve:* the old curve did almost all of its shrinking in the first few millimetres of the swipe. The new decelerate curve, (0.2, 0, 0.2, 1), keeps the card moving with the finger for the whole drag. The 36 ms fade, which read as a pop, is now 110 ms.
+- *Dim under the card:* the dim only showed during a swipe, because on a plain pop the stack had already changed when the screen below drew. A destination listener now remembers that a page was just left.
+- *Nav bar:* it waits 200 ms before sliding back in, so it no longer lands on top of the shrinking card.
+
+**Sunset sky** (`ui/components/SunsetSky.kt`, `Kit.kt`)
+- *The harsh change:* the sky ran straight to a sharp peak at the horizon, then dropped to the background in about 350 px. That read as a band.
+- *Smooth joins:* the gradient is now 48 stops, with each stretch eased (smoothstep), so no two bands meet at a corner.
+- *Longer fade:* the sky runs 176 dp past the header instead of 96 dp, so the fade into the page is gentler.

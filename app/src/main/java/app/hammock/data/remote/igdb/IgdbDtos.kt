@@ -1,0 +1,33 @@
+package app.hammock.data.remote.igdb
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+@Serializable
+data class IgdbGameDto(
+    val id: Long,
+    val name: String? = null,
+    val cover: IgdbCoverDto? = null,
+    /** Unix seconds. */
+    @SerialName("first_release_date") val firstReleaseDate: Long? = null,
+    val genres: List<IgdbNamedDto> = emptyList(),
+    val summary: String? = null,
+    @SerialName("involved_companies") val involvedCompanies: List<IgdbInvolvedCompanyDto> = emptyList()
+)
+
+@Serializable
+data class IgdbCoverDto(@SerialName("image_id") val imageId: String? = null)
+
+@Serializable
+data class IgdbNamedDto(val id: Long = 0, val name: String? = null)
+
+@Serializable
+data class IgdbInvolvedCompanyDto(val company: IgdbNamedDto? = null, val developer: Boolean = false)
+
+@Serializable
+data class TwitchTokenDto(
+    @SerialName("access_token") val accessToken: String,
+    /** Seconds until the token expires. */
+    @SerialName("expires_in") val expiresIn: Long,
+    @SerialName("token_type") val tokenType: String? = null
+)

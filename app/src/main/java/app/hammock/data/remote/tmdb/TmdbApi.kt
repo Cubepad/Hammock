@@ -1,0 +1,32 @@
+package app.hammock.data.remote.tmdb
+
+import retrofit2.http.GET
+import retrofit2.http.Path
+import retrofit2.http.Query
+
+/** TMDB API v3. The v4 read access token is added as a Bearer header by the client's interceptor. */
+interface TmdbApi {
+    @GET("search/multi")
+    suspend fun searchMulti(
+        @Query("query") query: String,
+        @Query("include_adult") includeAdult: Boolean = false,
+        @Query("page") page: Int = 1
+    ): TmdbPageDto<TmdbMultiResultDto>
+
+    /** This week's trending titles of one kind: "movie" or "tv". */
+    @GET("trending/{kind}/week")
+    suspend fun trending(@Path("kind") kind: String): TmdbPageDto<TmdbMultiResultDto>
+
+    @GET("movie/{id}")
+    suspend fun movie(@Path("id") id: Long): TmdbMovieDto
+
+    @GET("tv/{id}")
+    suspend fun tv(@Path("id") id: Long): TmdbTvDto
+
+    @GET("tv/{id}/season/{season}")
+    suspend fun season(@Path("id") id: Long, @Path("season") season: Int): TmdbSeasonDto
+
+    companion object {
+        const val BASE_URL = "https://api.themoviedb.org/3/"
+    }
+}

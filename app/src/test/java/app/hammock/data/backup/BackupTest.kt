@@ -1,0 +1,179 @@
+package app.hammock.data.backup
+
+import androidx.datastore.preferences.core.emptyPreferences
+import app.hammock.data.local.HammockDatabase
+import app.hammock.data.repository.ListRepository
+import app.hammock.data.repository.ListSettingsRepository
+import app.hammock.data.repository.MediaRepository
+import app.hammock.data.repository.ProgressRepository
+import app.hammock.domain.model.MediaType
+import app.hammock.domain.model.Source
+import app.hammock.domain.model.Status
+import app.hammock.testutil.FakeIgdb
+import app.hammock.testutil.FakeOpenLibrary
+import app.hammock.testutil.FakeTmdb
+import app.hammock.testutil.InMemoryDataStore
+import app.hammock.testutil.MutableClock
+import app.hammock.testutil.TestListNames
+import app.hammock.testutil.book
+import app.hammock.testutil.inMemoryDatabase
+import app.hammock.testutil.movie
+import java.time.Instant
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+@RunWith(RobolectricTestRunner::class)
+class BackupTest {
+    private lateinit var db: HammockDatabase
+    private val clock = MutableClock()
+    private lateinit var lists: ListRepository
+    private lateinit var media: MediaRepository
+    private lateinit var progress: ProgressRepository
+    private lateinit var backup: BackupRepository
+
+    @Before
+    fun setUp() {
+        db = inMemoryDatabase()
+        lists = ListRepository(db, TestListNames, clock)
+        media = MediaRepository(db, FakeTmdb(), FakeIgdb(), FakeOpenLibrary(), lists, clock)
+        progress = ProgressRepository(db, FakeTmdb(), media, clock)
+        val listSettings = ListSettingsRepository(InMemoryDataStore(emptyPreferences()))
+        backup = BackupRepository(db, lists, listSettings, clock, kotlinx.coroutines.Dispatchers.Unconfined)
+    }
+
+    @After
+    fun tearDown() = db.close()
+
+    /** A library with a bit of everything: statuses, a rating, a note, lists, progress. */
+    private suspend fun fillLibrary() {
+        val heat = media.addToLibrary(movie("9", "Heat"))
+        media.setStatus(heat, Status.FINISHED)
+        media.setRating(heat, 4)
+        media.setNote(heat, "The diner scene")
+        val anathem = media.addToLibrary(book("OL1W", "Anathem"))
+        progress.setPage(anathem, 120)
+        val favourites = lists.createList("Favourites")
+        lists.addItemToList(favourites, heat)
+        lists.addItemToList(favourites, anathem)
+    }
+
+    @Test
+    fun exportThenImportGivesBackTheSameLibrary() = runTest {
+        fillLibrary()
+        val before = backup.snapshot()
+        val text = backup.export()
+
+        // Change everything, then import the file over it.
+        media.addToLibrary(movie("1", "Zodiac"))
+        lists.createList("Something new")
+        val read = BackupCodec.decode(text)
+        assertTrue(read is BackupReadResult.Ready)
+        backup.replaceWith((read as BackupReadResult.Ready).backup)
+
+        assertEquals(before.copy(exportedAt = Instant.EPOCH), backup.snapshot().copy(exportedAt = Instant.EPOCH))
+        val heat = media.observeLibrary().first().single { it.title == "Heat" }
+        assertEquals(Status.FINISHED, heat.status)
+        assertEquals(4, heat.rating)
+        assertEquals("The diner scene", heat.note)
+        val favourites = before.lists.single { it.name == "Favourites" }.id
+        assertEquals(setOf("Heat", "Anathem"), lists.observeItems(favourites).first().map { it.title }.toSet())
+    }
+
+    @Test
+    fun theFileIsVersionedJsonWithReadableDatesAndNoImageUrls() = runTest {
+        fillLibrary()
+        val text = backup.export()
+        assertTrue(text.contains("\"format\": \"hammock-backup\""))
+        assertTrue(text.contains("\"version\": 1"))
+        assertTrue(text.contains("\"exportedAt\": \"2026-12-01T12:00:00Z\""))
+        assertTrue("no full image URLs", !text.contains("http"))
+    }
+
+    @Test
+    fun importingAFileWithoutADefaultListStillLeavesOne() = runTest {
+        val file = HammockBackup(
+            exportedAt = Instant.EPOCH,
+            items = listOf(
+                BackupItem(
+                    id = 5,
+                    type = MediaType.GAME,
+                    source = Source.IGDB,
+                    externalId = "7",
+                    title = "Hades",
+                    status = Status.WANT,
+                    addedAt = Instant.EPOCH,
+                    lastRefreshedAt = Instant.EPOCH
+                )
+            )
+        )
+        backup.replaceWith(file)
+        assertEquals(listOf("Hades"), media.observeLibrary().first().map { it.title })
+        assertEquals(listOf(true), lists.observeLists().first().map { it.isDefault })
+    }
+
+    @Test
+    fun filesThatArentExportsAreRecognised() {
+        assertEquals(BackupReadResult.NotABackup, BackupCodec.decode("not json"))
+        assertEquals(BackupReadResult.NotABackup, BackupCodec.decode("[1, 2]"))
+        assertEquals(BackupReadResult.NotABackup, BackupCodec.decode("""{"format": "other", "version": 1}"""))
+        assertEquals(
+            BackupReadResult.NewerVersion,
+            BackupCodec.decode("""{"format": "hammock-backup", "version": 2, "exportedAt": "2026-12-01T12:00:00Z"}""")
+        )
+        assertEquals(
+            BackupReadResult.Damaged,
+            BackupCodec.decode("""{"format": "hammock-backup", "version": 1}""")
+        )
+    }
+
+    @Test
+    fun filesThatContradictThemselvesAreDamaged() {
+        val item = BackupItem(
+            id = 1,
+            type = MediaType.MOVIE,
+            source = Source.TMDB,
+            externalId = "9",
+            title = "Heat",
+            status = Status.FINISHED,
+            addedAt = Instant.EPOCH,
+            lastRefreshedAt = Instant.EPOCH
+        )
+        val good = HammockBackup(exportedAt = Instant.EPOCH, items = listOf(item))
+        assertTrue(BackupCodec.decode(BackupCodec.encode(good)) is BackupReadResult.Ready)
+
+        val damaged = listOf(
+            good.copy(items = listOf(item, item.copy(externalId = "10"))),
+            good.copy(items = listOf(item, item.copy(id = 2))),
+            good.copy(items = listOf(item.copy(rating = 9))),
+            good.copy(progress = listOf(BackupProgress(itemId = 42, page = 3, updatedAt = Instant.EPOCH))),
+            good.copy(
+                lists = listOf(
+                    BackupList(1, "A", "list", 0, isDefault = true, createdAt = Instant.EPOCH),
+                    BackupList(2, "B", "list", 1, isDefault = true, createdAt = Instant.EPOCH)
+                )
+            ),
+            good.copy(
+                lists = listOf(
+                    BackupList(
+                        1,
+                        "A",
+                        "list",
+                        0,
+                        createdAt = Instant.EPOCH,
+                        entries = listOf(BackupListEntry(itemId = 42, position = 0, addedAt = Instant.EPOCH))
+                    )
+                )
+            )
+        )
+        damaged.forEach { file ->
+            assertEquals(BackupReadResult.Damaged, BackupCodec.decode(BackupCodec.encode(file)))
+        }
+    }
+}

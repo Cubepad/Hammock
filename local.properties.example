@@ -1,0 +1,26 @@
+## Copy this file to local.properties (never commit local.properties) and fill in your own values.
+## See README.md for how to get each key.
+
+# Path to your Android SDK. Android Studio writes this line for you.
+sdk.dir=/path/to/Android/Sdk
+
+# TMDB (movies and TV): the "API Read Access Token" (v4 auth) from
+# https://www.themoviedb.org/settings/api
+tmdb.readAccessToken=YOUR_TMDB_V4_READ_ACCESS_TOKEN
+
+# IGDB (games), via a Twitch developer application:
+# https://dev.twitch.tv/console/apps
+igdb.clientId=YOUR_TWITCH_CLIENT_ID
+igdb.clientSecret=YOUR_TWITCH_CLIENT_SECRET
+
+# Contact email sent in the Open Library User-Agent header, as Open Library asks.
+openLibrary.contactEmail=you@example.com
+
+# Release signing: the key that signs the build you install on your phone.
+# Keep the .jks file outside the project and back it up: an app signed with a lost key
+# can't be updated, only uninstalled and reinstalled (which deletes its library).
+# Leave these out and the release build is built unsigned.
+release.storeFile=C:/path/to/hammock-release.jks
+release.storePassword=YOUR_STORE_PASSWORD
+release.keyAlias=hammock
+release.keyPassword=YOUR_KEY_PASSWORD

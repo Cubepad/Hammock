@@ -1,0 +1,100 @@
+package app.hammock.data.remote.tmdb
+
+import app.hammock.data.remote.nullIfBlank
+import app.hammock.data.remote.parseIsoDate
+import app.hammock.domain.model.EpisodeMetadata
+import app.hammock.domain.model.MediaMetadata
+import app.hammock.domain.model.MediaType
+import app.hammock.domain.model.SeasonInfo
+import app.hammock.domain.model.Source
+import app.hammock.domain.rules.AiredEpisode
+import kotlin.math.roundToInt
+
+/** Movies and TV shows only; people and results without a title are dropped. */
+fun TmdbMultiResultDto.toMetadata(): MediaMetadata? {
+    val type = when (mediaType) {
+        "movie" -> MediaType.MOVIE
+        "tv" -> MediaType.TV
+        else -> return null
+    }
+    val title = (if (type == MediaType.MOVIE) title else name).nullIfBlank() ?: return null
+    val date = parseIsoDate(if (type == MediaType.MOVIE) releaseDate else firstAirDate)
+    return MediaMetadata(
+        type = type,
+        source = Source.TMDB,
+        externalId = id.toString(),
+        title = title,
+        year = date?.year,
+        imageRef = posterPath.nullIfBlank(),
+        overview = overview.nullIfBlank(),
+        releaseDate = date
+    )
+}
+
+fun TmdbMovieDto.toMetadata(): MediaMetadata {
+    val date = parseIsoDate(releaseDate)
+    return MediaMetadata(
+        type = MediaType.MOVIE,
+        source = Source.TMDB,
+        externalId = id.toString(),
+        title = title.nullIfBlank() ?: id.toString(),
+        subtitle = productionCompanies.firstNotNullOfOrNull { it.name.nullIfBlank() },
+        year = date?.year,
+        imageRef = posterPath.nullIfBlank(),
+        overview = overview.nullIfBlank(),
+        genres = genres.mapNotNull { it.name.nullIfBlank() },
+        runtimeMinutes = runtime?.takeIf { it > 0 },
+        releaseDate = date
+    )
+}
+
+/** Show details plus what progress tracking and release alerts need. */
+data class TvShowDetails(
+    val metadata: MediaMetadata,
+    val seasons: List<SeasonInfo>,
+    val nextEpisodeAirDate: java.time.LocalDate?,
+    val inProduction: Boolean,
+    /** The latest episode that has aired; release alerts compare its date with the last check. */
+    val lastAired: AiredEpisode? = null
+)
+
+fun TmdbTvDto.toDetails(): TvShowDetails {
+    val date = parseIsoDate(firstAirDate)
+    val runtime = episodeRunTime.filter { it > 0 }.takeIf { it.isNotEmpty() }?.average()?.roundToInt()
+        ?: lastEpisodeToAir?.runtime?.takeIf { it > 0 }
+    val metadata = MediaMetadata(
+        type = MediaType.TV,
+        source = Source.TMDB,
+        externalId = id.toString(),
+        title = name.nullIfBlank() ?: id.toString(),
+        subtitle = networks.firstNotNullOfOrNull { it.name.nullIfBlank() },
+        year = date?.year,
+        imageRef = posterPath.nullIfBlank(),
+        overview = overview.nullIfBlank(),
+        genres = genres.mapNotNull { it.name.nullIfBlank() },
+        runtimeMinutes = runtime,
+        totalUnits = numberOfEpisodes?.takeIf { it > 0 },
+        releaseDate = date
+    )
+    return TvShowDetails(
+        metadata = metadata,
+        seasons = seasons.filter { it.seasonNumber > 0 }
+            .map { SeasonInfo(it.seasonNumber, it.episodeCount, parseIsoDate(it.airDate)) },
+        nextEpisodeAirDate = parseIsoDate(nextEpisodeToAir?.airDate),
+        inProduction = status !in setOf("Ended", "Canceled"),
+        lastAired = lastEpisodeToAir?.let { last ->
+            parseIsoDate(last.airDate)?.takeIf { last.seasonNumber > 0 && last.episodeNumber > 0 }
+                ?.let { AiredEpisode(last.seasonNumber, last.episodeNumber, it) }
+        }
+    )
+}
+
+fun TmdbSeasonDto.toEpisodes(): List<EpisodeMetadata> = episodes.map {
+    EpisodeMetadata(
+        season = it.seasonNumber,
+        episode = it.episodeNumber,
+        title = it.name.nullIfBlank(),
+        airDate = parseIsoDate(it.airDate),
+        stillPath = it.stillPath.nullIfBlank()
+    )
+}
