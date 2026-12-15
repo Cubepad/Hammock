@@ -91,11 +91,13 @@ internal val LightSunset =
         waveBack = Color(0xFFFFEADB)
     )
 
+// Dark mode keeps the same hues but much dimmer, so the glow sits only a few steps above the
+// background and fades into it without a visible band.
 internal val DarkSunset =
     SunsetColors(
-        skyTop = Color(0xFF2C1838),
-        skyMid = Color(0xFF55223A),
-        horizon = Color(0xFF7E3427),
+        skyTop = Color(0xFF241529),
+        skyMid = Color(0xFF34192A),
+        horizon = Color(0xFF41201F),
         sunCore = Color(0xFFFF8A4C),
         sunGlow = Color(0xFFFF5E3A),
         waveBack = Color(0xFF2A1A17)

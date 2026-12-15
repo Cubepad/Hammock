@@ -219,8 +219,8 @@ class AppViewModel @Inject constructor(private val messenger: AppMessenger, priv
 /**
  * The app shell: Home and the four media-type shelves behind a floating, icon-only navigation bar
  * (Home, Movies, TV shows, Games, Books). Lists, item pages, History and Settings are secondary pages
- * without the bar. Pages arrive with a spring; the system back gesture shrinks the page towards the
- * edge you swipe from, rounding its corners, and lets go of it when you commit.
+ * without the bar. Moves between screens use Navigation Compose's default crossfade, which the
+ * system's predictive back gesture drives.
  */
 @Composable
 fun HammockApp(
@@ -243,19 +243,6 @@ fun HammockApp(
     }
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentTab = backStackEntry?.destination?.topTab()
-    val still = reduceMotion()
-    // True while a page (not a tab) is on top, or was just left by going back: the screen coming
-    // into view under it starts dimmed. Without the second half a plain back (arrow or flick)
-    // would skip the dim, since the stack has already changed by the time the screen draws.
-    val leaving = remember(navController) { LeavingPage() }
-    DisposableEffect(navController) {
-        val listener = NavController.OnDestinationChangedListener { _, destination, _ ->
-            leaving.moved(isPage = destination.topTab() == null)
-        }
-        navController.addOnDestinationChangedListener(listener)
-        onDispose { navController.removeOnDestinationChangedListener(listener) }
-    }
-    val pageOnTop = { navController.currentBackStackEntry?.destination?.topTab() == null || leaving.leftPage }
     val barInset = FloatingBarSpace + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     val shelfTab: @Composable (MediaType) -> Unit = { type ->
@@ -277,68 +264,11 @@ fun HammockApp(
             Box(Modifier.fillMaxSize()) {
                 NavHost(
                     navController = navController,
-                    startDestination = HomeDestination,
-                    // Tabs swap with a quick fade-through; pages slide in along a shared axis.
-                    // Only pages get the predictive-back card (see screen()); tabs just fade.
-                    enterTransition = {
-                        when {
-                            still -> fadeIn()
-
-                            betweenTabs() -> tabIn()
-
-                            else -> slideInHorizontally(axisSpring()) { (it * AXIS_SHIFT).toInt() } +
-                                fadeIn(tween(ENTER_MS, delayMillis = AXIS_FADE_DELAY_MS))
-                        }
-                    },
-                    exitTransition = {
-                        when {
-                            still -> fadeOut()
-
-                            betweenTabs() -> tabOut()
-
-                            else -> slideOutHorizontally(axisSpring()) { -(it * AXIS_PARALLAX).toInt() } +
-                                fadeOut(tween(EXIT_MS))
-                        }
-                    },
-                    popEnterTransition = {
-                        when {
-                            still -> fadeIn()
-
-                            betweenTabs() -> tabIn()
-
-                            // Back from a page, by arrow, button or a quick flick: the same
-                            // animation as a slow swipe, so going back always looks one way.
-                            else -> backEnter()
-                        }
-                    },
-                    popExitTransition = {
-                        when {
-                            still -> fadeOut()
-                            betweenTabs() -> tabOut()
-                            else -> backExit(BackEventCompat.EDGE_LEFT)
-                        }
-                    },
-                    predictivePopEnterTransition = {
-                        when {
-                            still -> fadeIn()
-
-                            // Back from a shelf to Home: a plain fade, no card.
-                            betweenTabs() -> fadeIn(tween(PREDICTIVE_MS, easing = LinearEasing))
-
-                            // The page below waits a little to the left and slides home as you
-                            // swipe, while its dim layer lifts (see screen()): a small parallax.
-                            else -> backEnter()
-                        }
-                    },
-                    predictivePopExitTransition = { swipeEdge ->
-                        when {
-                            still -> fadeOut()
-                            betweenTabs() -> fadeOut(tween(PREDICTIVE_MS, easing = LinearEasing))
-                            else -> backExit(swipeEdge)
-                        }
-                    }
+                    startDestination = HomeDestination
+                    // No custom transitions: Navigation Compose's own crossfade runs for every
+                    // move, and the system drives it during the predictive back gesture.
                 ) {
-                    screen<HomeDestination>(pageOnTop) {
+                    screen<HomeDestination> {
                         HomeRoute(
                             snackbarHostState = snackbarHostState,
                             scrollToTopSignal = scrollSignals[TopTab.HOME] ?: 0,
@@ -351,35 +281,35 @@ fun HammockApp(
                             onOpenSettings = { navController.navigate(SettingsDestination) }
                         )
                     }
-                    screen<MoviesShelf>(pageOnTop) { shelfTab(MediaType.MOVIE) }
-                    screen<TvShelf>(pageOnTop) { shelfTab(MediaType.TV) }
-                    screen<GamesShelf>(pageOnTop) { shelfTab(MediaType.GAME) }
-                    screen<BooksShelf>(pageOnTop) { shelfTab(MediaType.BOOK) }
-                    screen<ListsDestination>(pageOnTop) {
+                    screen<MoviesShelf> { shelfTab(MediaType.MOVIE) }
+                    screen<TvShelf> { shelfTab(MediaType.TV) }
+                    screen<GamesShelf> { shelfTab(MediaType.GAME) }
+                    screen<BooksShelf> { shelfTab(MediaType.BOOK) }
+                    screen<ListsDestination> {
                         ListsRoute(
                             onBack = dropUnlessResumed { navController.popBackStack() },
                             onOpenList = { navController.navigate(ListDetailDestination(it)) }
                         )
                     }
-                    screen<ListDetailDestination>(pageOnTop) {
+                    screen<ListDetailDestination> {
                         ListDetailRoute(
                             onBack = dropUnlessResumed { navController.popBackStack() },
                             onOpenItem = { navController.navigate(ItemDetailDestination(it)) }
                         )
                     }
-                    screen<HistoryDestination>(pageOnTop) {
+                    screen<HistoryDestination> {
                         HistoryRoute(
                             onBack = dropUnlessResumed { navController.popBackStack() },
                             onOpenItem = { navController.navigate(ItemDetailDestination(it)) }
                         )
                     }
-                    screen<CalendarDestination>(pageOnTop) {
+                    screen<CalendarDestination> {
                         CalendarRoute(
                             onBack = dropUnlessResumed { navController.popBackStack() },
                             onOpenItem = { navController.navigate(ItemDetailDestination(it)) }
                         )
                     }
-                    screen<SettingsDestination>(pageOnTop) {
+                    screen<SettingsDestination> {
                         SettingsRoute(
                             snackbarHostState = snackbarHostState,
                             onBack = dropUnlessResumed { navController.popBackStack() },
@@ -387,16 +317,16 @@ fun HammockApp(
                             onOpenAbout = { navController.navigate(AboutDestination) }
                         )
                     }
-                    screen<AboutDestination>(pageOnTop) {
+                    screen<AboutDestination> {
                         AboutScreen(onBack = dropUnlessResumed { navController.popBackStack() })
                     }
-                    screen<LicencesDestination>(pageOnTop) {
+                    screen<LicencesDestination> {
                         LicencesScreen(onBack = dropUnlessResumed { navController.popBackStack() })
                     }
-                    screen<ItemDetailDestination>(pageOnTop) {
+                    screen<ItemDetailDestination> {
                         ItemDetailRoute(onBack = dropUnlessResumed { navController.popBackStack() })
                     }
-                    screen<TitleDestination>(pageOnTop) {
+                    screen<TitleDestination> {
                         TitleRoute(
                             onBack = dropUnlessResumed { navController.popBackStack() },
                             onSaved = { id ->
@@ -411,8 +341,8 @@ fun HammockApp(
                 // Lists fade out under the floating bar instead of running into it.
                 AnimatedVisibility(
                     visible = currentTab != null,
-                    enter = fadeIn(tween(BAR_IN_MS, delayMillis = BAR_DELAY_MS)),
-                    exit = fadeOut(tween(EXIT_MS)),
+                    enter = fadeIn(),
+                    exit = fadeOut(),
                     modifier = Modifier.align(Alignment.BottomCenter)
                 ) {
                     val background = MaterialTheme.colorScheme.background
@@ -432,11 +362,8 @@ fun HammockApp(
 
                 AnimatedVisibility(
                     visible = currentTab != null,
-                    // The bar only comes back once the page going back has mostly gone, so it
-                    // never sits on top of the shrinking card.
-                    enter = slideInVertically(tween(BAR_IN_MS, BAR_DELAY_MS, EaseOutCubic)) { it * 2 } +
-                        fadeIn(tween(BAR_IN_MS, delayMillis = BAR_DELAY_MS)),
-                    exit = slideOutVertically(tween(EXIT_MS)) { it * 2 } + fadeOut(tween(EXIT_MS)),
+                    enter = slideInVertically { it * 2 } + fadeIn(),
+                    exit = slideOutVertically { it * 2 } + fadeOut(),
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .navigationBarsPadding()
@@ -480,116 +407,20 @@ fun HammockApp(
     }
 }
 
-/**
- * A destination on its own opaque page.
- * - Leaving (most visibly under the back gesture), its corners round off and it casts a shadow, so
- *   it reads as a card lifting off the page below.
- * - Coming back into view, a dim layer over it lifts as it settles.
- */
-private inline fun <reified T : Any> NavGraphBuilder.screen(
-    noinline pageOnTop: () -> Boolean,
-    noinline content: @Composable () -> Unit
-) {
-    composable<T> { entry ->
-        // Tabs never become a card: only pages round off, cast a shadow and dim what's below.
-        val isPage = entry.destination.topTab() == null
-        // The corner arrives almost at once, so the card shape reads from the start of the gesture.
-        val corner by transition.animateDp(transitionSpec = { tween(PREDICTIVE_MS / 10) }, label = "page-corner") {
-            if (it == EnterExitState.PostExit && isPage) PAGE_CORNER else 0.dp
-        }
-        val dim by transition.animateFloat(
-            transitionSpec = { tween(BACK_MS, easing = BackEase) },
-            label = "page-dim"
-        ) { if (it == EnterExitState.PreEnter && pageOnTop()) 1f else 0f }
-        val scrim = if (HammockTheme.tokens.isDark) DARK_DIM else LIGHT_DIM
-        val shape = RoundedCornerShape(corner)
+/** A destination on its own opaque page, so the crossfade never shows two screens' content mixed. */
+private inline fun <reified T : Any> NavGraphBuilder.screen(noinline content: @Composable () -> Unit) {
+    composable<T> {
         Box(
             Modifier
                 .fillMaxSize()
-                .graphicsLayer {
-                    this.shape = shape
-                    clip = true
-                    shadowElevation = if (corner > 0.dp) PAGE_SHADOW.toPx() else 0f
-                }
                 .background(MaterialTheme.colorScheme.background)
-                .drawWithContent {
-                    drawContent()
-                    if (dim > 0f) drawRect(Color.Black.copy(alpha = scrim * dim))
-                }
         ) { content() }
     }
 }
 
-private fun <T> axisSpring() = spring<T>(dampingRatio = 1f, stiffness = Spring.StiffnessMediumLow)
-
-/**
- * The page going back, like the system's own back animation: it becomes a card (see screen()),
- * shrinks and drifts towards the finger, and fades out over the last stretch. During a swipe the
- * finger drives it; after a tap on back or a quick flick it plays through on its own. Either way
- * it is the same motion.
- */
-private fun backExit(swipeEdge: Int): ExitTransition {
-    val direction = if (swipeEdge == BackEventCompat.EDGE_RIGHT) -1 else 1
-    return scaleOut(tween(BACK_MS, easing = BackEase), targetScale = BACK_SCALE) +
-        slideOutHorizontally(tween(BACK_MS, easing = BackEase)) { direction * it / BACK_DRIFT } +
-        fadeOut(tween(BACK_FADE_MS, delayMillis = BACK_MS - BACK_FADE_MS, easing = LinearEasing))
-}
-
-/** The page underneath slides out from a little to the left as the card leaves, its dim lifting. */
-private fun backEnter(): EnterTransition =
-    slideInHorizontally(tween(BACK_MS, easing = BackEase)) { -(it * BACK_PARALLAX).toInt() }
-
-/** Remembers whether the screen just navigated away from was a page. */
-private class LeavingPage {
-    var leftPage = false
-        private set
-    private var onPage = false
-
-    fun moved(isPage: Boolean) {
-        leftPage = onPage
-        onPage = isPage
-    }
-}
-
-/** True when both ends of the navigation are tabs on the floating bar. */
-private fun AnimatedContentTransitionScope<NavBackStackEntry>.betweenTabs() =
-    initialState.destination.topTab() != null && targetState.destination.topTab() != null
-
-/** Fade-through between tabs: the old one fades out fast, the new one fades in with a slight settle. */
-private fun tabIn() = fadeIn(tween(TAB_IN_MS, delayMillis = TAB_OUT_MS)) +
-    scaleIn(tween(TAB_IN_MS, delayMillis = TAB_OUT_MS), initialScale = TAB_SCALE)
-
-private fun tabOut() = fadeOut(tween(TAB_OUT_MS))
-
-private const val ENTER_MS = 260
-private const val EXIT_MS = 180
-private const val TAB_IN_MS = 210
-private const val TAB_OUT_MS = 90
-private const val TAB_SCALE = 0.98f
-private const val AXIS_SHIFT = 0.08f
-private const val AXIS_PARALLAX = 0.04f
-private const val AXIS_FADE_DELAY_MS = 40
 private val BAR_GAP = 12.dp
 private const val BAR_SCRIM_SOLID_FROM = 0.55f
 private const val BAR_SCRIM_ALPHA = 0.92f
-private const val PREDICTIVE_MS = 300
-private const val BACK_MS = 320
-private const val BAR_IN_MS = 240
-private const val BAR_DELAY_MS = 200
-private const val BACK_FADE_MS = 110
-private const val BACK_PARALLAX = 0.08f
-
-/**
- * Decelerates gently: the card answers the finger at once but keeps moving with it all the way,
- * instead of doing nearly all of its shrinking in the first few millimetres.
- */
-private val BackEase = CubicBezierEasing(0.2f, 0f, 0.2f, 1f)
-private const val BACK_SCALE = 0.9f
-private const val BACK_DRIFT = 24
-private const val LIGHT_DIM = 0.18f
-private const val DARK_DIM = 0.45f
-private val PAGE_CORNER = 28.dp
-private val PAGE_SHADOW = 8.dp
 
 private suspend fun showMessage(
     context: Context,

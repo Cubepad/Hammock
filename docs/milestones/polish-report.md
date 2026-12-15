@@ -226,3 +226,13 @@ Picked from three identity directions. Each saved title is drawn as the object i
 **Tests:** 177 pass, 9 of them new:
 - `YearStatsTest`: totals, months, highlights, the year-before comparison, days counted, streaks;
 - `UpcomingRulesTest`: days and months, premieres shown once, an empty calendar.
+
+## Round 9: system back, a softer dark sky and the Home header (14 Dec 2026)
+
+- **Back is now the system's own.** All custom transitions are gone from the NavHost: the enter, exit and pop transitions, the predictive-back card, the dim, the rounded corners and the shadow. Navigation Compose's defaults run instead, and the system drives them during the back gesture, as Google's predictive back guide recommends. The two `BackHandler`s, which close search, are only enabled while search is open.
+- **Dark sky:** the sunset keys are much dimmer (`#241529`, `#34192A`, `#41201F`), so the glow sits close to the `#1A110F` background and fades without a band. With wallpaper colours on, the dark sky is blended halfway towards the background. Light mode is unchanged. The widget's night sky matches.
+- **Home header:**
+  - a 16 dp gap between the greeting and the buttons;
+  - the summary line folds away as you scroll, instead of only fading, so the collapsed greeting sits centred on the buttons;
+  - the title shrinks to 80% instead of 70%;
+  - the title's line height is trimmed so its letters centre on the buttons.

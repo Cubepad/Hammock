@@ -104,9 +104,10 @@ fun wallpaperSky(scheme: ColorScheme, darkTheme: Boolean): SunsetColors {
     val bg = scheme.background
     return if (darkTheme) {
         SunsetColors(
+            // Dark skies stay close to the background, so the glow fades into the page smoothly.
             skyTop = lerp(scheme.tertiaryContainer, bg, DARK_TOP_TOWARD_BG),
-            skyMid = scheme.secondaryContainer,
-            horizon = scheme.primaryContainer,
+            skyMid = lerp(scheme.secondaryContainer, bg, DARK_SKY_TOWARD_BG),
+            horizon = lerp(scheme.primaryContainer, bg, DARK_SKY_TOWARD_BG),
             sunCore = scheme.primary,
             sunGlow = scheme.tertiary,
             waveBack = scheme.surfaceContainer
@@ -123,7 +124,8 @@ fun wallpaperSky(scheme: ColorScheme, darkTheme: Boolean): SunsetColors {
     }
 }
 
-private const val DARK_TOP_TOWARD_BG = 0.35f
+private const val DARK_TOP_TOWARD_BG = 0.55f
+private const val DARK_SKY_TOWARD_BG = 0.5f
 private const val LIGHT_HORIZON_TOWARD_BG = 0.3f
 
 val LocalHammockTokens = staticCompositionLocalOf { hammockTokens(darkTheme = false) }

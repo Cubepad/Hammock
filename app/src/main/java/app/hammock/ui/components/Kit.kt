@@ -71,6 +71,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -394,19 +395,32 @@ private fun TabHeader(
             }
             .padding(horizontal = spacing.lg)
     ) {
-        // The buttons line up with the title, not with the title and summary together.
+        // The buttons line up with the title, not with the title and summary together, and keep a
+        // clear gap from it.
         Row(verticalAlignment = Alignment.CenterVertically) {
             LargeTitle(title, collapse, Modifier.weight(1f))
+            Spacer(Modifier.width(spacing.lg))
             Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm), content = actions)
         }
         if (subtitle != null) {
+            // The summary folds away as well as fading, so the collapsed bar centres the title row
+            // on its own instead of leaving room for an invisible line.
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.graphicsLayer { alpha = 1f - collapse.fraction * 1.5f }
+                modifier = Modifier
+                    .layout { measurable, constraints ->
+                        val placeable = measurable.measure(constraints)
+                        val height = lerp(placeable.height.toFloat(), 0f, collapse.fraction).roundToInt()
+                        layout(placeable.width, height) { placeable.place(0, 0) }
+                    }
+                    .graphicsLayer {
+                        clip = true
+                        alpha = 1f - collapse.fraction * 1.5f
+                    }
             )
         }
     }
@@ -486,7 +500,10 @@ private fun PageHeader(
 private fun LargeTitle(title: String, collapse: HeaderCollapse?, modifier: Modifier = Modifier) {
     Text(
         text = title,
-        style = MaterialTheme.typography.displaySmallEmphasized,
+        // Trimmed to the letters themselves, so the title centres on the buttons beside it.
+        style = MaterialTheme.typography.displaySmallEmphasized.copy(
+            lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both)
+        ),
         color = MaterialTheme.colorScheme.onBackground,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
@@ -909,6 +926,6 @@ val HEADER_COLLAPSED = 64.dp
 val HEADER_RANGE = HEADER_EXPANDED - HEADER_COLLAPSED
 private val BACKDROP_BLUR = 24.dp
 private const val BACKDROP_ZOOM = 1.4f
-private const val TITLE_SHRINK = 0.3f
+private const val TITLE_SHRINK = 0.2f
 private const val SHADE_TINT = 0.3f
 private const val SHADE_MS = 260
