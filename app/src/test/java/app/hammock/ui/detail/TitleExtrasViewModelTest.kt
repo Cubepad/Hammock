@@ -118,17 +118,17 @@ class TitleExtrasViewModelTest {
 
     @Test
     fun extrasAreFetchedOncePerTitleUntilTheyAgeAndFailuresAreRetried() = runTest(dispatcher) {
-        val key = MediaKey(Source.TMDB, "9")
+        val key = MediaKey(MediaType.MOVIE, Source.TMDB, "9")
         tmdb.extrasResult = NetworkResult.NetworkError
-        media.extras(MediaType.MOVIE, key)
+        media.extras(key)
         tmdb.extrasResult = NetworkResult.Success(TitleExtras(8.0))
-        repeat(3) { media.extras(MediaType.MOVIE, key) }
+        repeat(3) { media.extras(key) }
         assertEquals("one failure, one success", 2, tmdb.extrasCalls)
         // TMDB numbers shows separately: the same id as a show is another title.
-        media.extras(MediaType.TV, key)
+        media.extras(key.copy(type = MediaType.TV))
         assertEquals(3, tmdb.extrasCalls)
         clock.advance(MediaRepository.POPULAR_TTL.plus(Duration.ofMinutes(1)))
-        media.extras(MediaType.MOVIE, key)
+        media.extras(key)
         assertEquals(4, tmdb.extrasCalls)
     }
 }

@@ -66,7 +66,9 @@ object DataModule {
     @Singleton
     fun database(@ApplicationContext context: Context): HammockDatabase =
         // No destructive fallback: every schema change after the first release ships a Migration.
-        Room.databaseBuilder(context, HammockDatabase::class.java, HammockDatabase.NAME).build()
+        Room.databaseBuilder(context, HammockDatabase::class.java, HammockDatabase.NAME)
+            .addMigrations(*HammockDatabase.MIGRATIONS)
+            .build()
 
     @Provides
     @Singleton

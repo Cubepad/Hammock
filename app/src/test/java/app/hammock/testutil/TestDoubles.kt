@@ -13,6 +13,8 @@ import app.hammock.data.remote.tmdb.TmdbDataSource
 import app.hammock.data.remote.tmdb.TvShowDetails
 import app.hammock.data.repository.DefaultListNames
 import app.hammock.domain.model.EpisodeMetadata
+import app.hammock.domain.model.Maker
+import app.hammock.domain.model.MakerWorks
 import app.hammock.domain.model.MediaMetadata
 import app.hammock.domain.model.MediaType
 import app.hammock.domain.model.Source
@@ -88,6 +90,14 @@ class FakeTmdb : TmdbDataSource {
     override suspend fun extras(id: String, tv: Boolean): NetworkResult<TitleExtras> {
         extrasCalls++
         return extrasResult
+    }
+    var works: Map<Triple<Maker, Boolean, Int>, MakerWorks> = emptyMap()
+    var worksFailure: NetworkResult.Failure? = null
+    var worksCalls = 0
+    override suspend fun works(maker: Maker, tv: Boolean, page: Int): NetworkResult<MakerWorks> {
+        worksCalls++
+        return worksFailure
+            ?: NetworkResult.Success(works[Triple(maker, tv, page)] ?: MakerWorks(emptyList(), 0, page, false))
     }
     override suspend fun season(id: String, season: Int) =
         seasons[id to season]?.let { NetworkResult.Success(it) } ?: NetworkResult.NotFound

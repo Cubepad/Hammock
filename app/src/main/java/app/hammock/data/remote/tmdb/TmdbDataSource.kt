@@ -5,6 +5,9 @@ import app.hammock.data.remote.NetworkResult
 import app.hammock.data.remote.map
 import app.hammock.data.remote.safeApiCall
 import app.hammock.domain.model.EpisodeMetadata
+import app.hammock.domain.model.Maker
+import app.hammock.domain.model.MakerKind
+import app.hammock.domain.model.MakerWorks
 import app.hammock.domain.model.MediaMetadata
 import app.hammock.domain.model.TitleExtras
 import javax.inject.Inject
@@ -18,8 +21,11 @@ interface TmdbDataSource {
     suspend fun tv(id: String): NetworkResult<TvShowDetails>
     suspend fun season(id: String, season: Int): NetworkResult<List<EpisodeMetadata>>
 
-    /** The audience score and TMDB's recommendations for a movie ([tv] false) or show ([tv] true). */
+    /** The audience score, TMDB's recommendations and the makers of a movie ([tv] false) or show ([tv] true). */
     suspend fun extras(id: String, tv: Boolean): NetworkResult<TitleExtras>
+
+    /** One page of [maker]'s movies ([tv] false) or shows ([tv] true). */
+    suspend fun works(maker: Maker, tv: Boolean, page: Int): NetworkResult<MakerWorks>
 }
 
 class TmdbRemoteDataSource @Inject constructor(private val api: TmdbApi, private val credentials: ApiCredentials) :
@@ -55,6 +61,18 @@ class TmdbRemoteDataSource @Inject constructor(private val api: TmdbApi, private
             } else {
                 api.movieWithRecommendations(numericId).toExtras()
             }
+        }
+    }
+
+    override suspend fun works(maker: Maker, tv: Boolean, page: Int): NetworkResult<MakerWorks> {
+        val kind = if (tv) "tv" else "movie"
+        return call {
+            api.discover(
+                kind = kind,
+                company = maker.id.takeIf { maker.kind == MakerKind.STUDIO },
+                network = maker.id.takeIf { maker.kind == MakerKind.NETWORK },
+                page = page
+            ).toWorks(kind)
         }
     }
 

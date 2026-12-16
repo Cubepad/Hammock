@@ -10,6 +10,9 @@ import app.hammock.data.remote.openlibrary.OpenLibraryRemoteDataSource
 import app.hammock.data.remote.tmdb.TmdbApi
 import app.hammock.data.remote.tmdb.TmdbRemoteDataSource
 import app.hammock.di.NetworkModule
+import app.hammock.domain.model.Maker
+import app.hammock.domain.model.MakerKind
+import app.hammock.domain.model.MediaType
 import app.hammock.testutil.InMemoryTokenStore
 import app.hammock.testutil.MutableClock
 import java.time.Duration
@@ -92,6 +95,47 @@ class ApiClientsTest {
         server.enqueue(ok(Fixtures.TMDB_TV))
         assertTrue(tmdb().extras("95396", tv = true) is NetworkResult.Success)
         assertEquals("/3/tv/95396", server.takeRequest().url.encodedPath)
+    }
+
+    @Test
+    fun tmdbExtrasNameTheNetworkAndTheStudioOnce() = runTest {
+        server.enqueue(ok(Fixtures.TMDB_TV_MAKERS))
+        server.enqueue(ok(Fixtures.TMDB_TV_SAME_MAKER))
+        server.enqueue(ok(Fixtures.TMDB_MOVIE))
+        assertEquals(
+            listOf(Maker(2739, "Disney+", MakerKind.NETWORK), Maker(420, "Marvel Studios", MakerKind.STUDIO)),
+            (tmdb().extras("84958", tv = true) as NetworkResult.Success).data.makers
+        )
+        assertEquals(
+            listOf(Maker(3268, "HBO", MakerKind.STUDIO)),
+            (tmdb().extras("1", tv = true) as NetworkResult.Success).data.makers
+        )
+        assertEquals(
+            listOf(Maker(79, "Village Roadshow Pictures", MakerKind.STUDIO)),
+            (tmdb().extras("603", tv = false) as NetworkResult.Success).data.makers
+        )
+    }
+
+    @Test
+    fun tmdbWorksAskForACompanyOrANetworkAndTypeTheResults() = runTest {
+        server.enqueue(ok(Fixtures.TMDB_DISCOVER_TV))
+        server.enqueue(ok(Fixtures.TMDB_DISCOVER_TV))
+        val works = tmdb().works(Maker(420, "Marvel Studios", MakerKind.STUDIO), tv = true, page = 2)
+        with((works as NetworkResult.Success).data) {
+            assertEquals(MediaType.TV, titles.single().type)
+            assertEquals(41, total)
+            assertEquals(2, page)
+            assertTrue(hasMore)
+        }
+        val byStudio = server.takeRequest().url
+        assertEquals("/3/discover/tv", byStudio.encodedPath)
+        assertEquals("420", byStudio.queryParameter("with_companies"))
+        assertEquals(null, byStudio.queryParameter("with_networks"))
+        assertEquals("2", byStudio.queryParameter("page"))
+        tmdb().works(Maker(2739, "Disney+", MakerKind.NETWORK), tv = true, page = 1)
+        val byNetwork = server.takeRequest().url
+        assertEquals("2739", byNetwork.queryParameter("with_networks"))
+        assertEquals(null, byNetwork.queryParameter("with_companies"))
     }
 
     @Test

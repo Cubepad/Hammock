@@ -55,7 +55,7 @@ object BackupCodec {
         val entries = backup.lists.flatMap { list -> list.entries.map { list.id to it.itemId } }
         return listOf(
             itemIds.size == backup.items.size,
-            backup.items.map { it.source to it.externalId }.toSet().size == backup.items.size,
+            backup.items.map { Triple(it.type, it.source, it.externalId) }.toSet().size == backup.items.size,
             backup.items.all { item -> item.title.isNotBlank() && (item.rating == null || item.rating in 1..5) },
             listIds.toSet().size == listIds.size,
             backup.lists.all { it.name.isNotBlank() },

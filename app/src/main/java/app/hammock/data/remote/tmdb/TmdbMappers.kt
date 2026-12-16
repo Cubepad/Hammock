@@ -3,6 +3,9 @@ package app.hammock.data.remote.tmdb
 import app.hammock.data.remote.nullIfBlank
 import app.hammock.data.remote.parseIsoDate
 import app.hammock.domain.model.EpisodeMetadata
+import app.hammock.domain.model.Maker
+import app.hammock.domain.model.MakerKind
+import app.hammock.domain.model.MakerWorks
 import app.hammock.domain.model.MediaMetadata
 import app.hammock.domain.model.MediaType
 import app.hammock.domain.model.SeasonInfo
@@ -98,9 +101,40 @@ fun TmdbTvDto.toDetails(): TvShowDetails {
     )
 }
 
-fun TmdbMovieDto.toExtras() = TitleExtras(score(voteAverage, voteCount), recommendations.toTitles())
+fun TmdbMovieDto.toExtras() = TitleExtras(
+    score(voteAverage, voteCount),
+    recommendations.toTitles(),
+    listOfNotNull(productionCompanies.toMaker(MakerKind.STUDIO))
+)
 
-fun TmdbTvDto.toExtras() = TitleExtras(score(voteAverage, voteCount), recommendations.toTitles())
+/** A show has its network, which the page already names, and the studio behind it. */
+fun TmdbTvDto.toExtras(): TitleExtras {
+    val network = networks.toMaker(MakerKind.NETWORK)
+    val studio = productionCompanies.toMaker(MakerKind.STUDIO)
+    // HBO, say, can be both. The studio has its movies as well, so one link is enough.
+    val same = network != null && network.name.equals(studio?.name, ignoreCase = true)
+    return TitleExtras(
+        score(voteAverage, voteCount),
+        recommendations.toTitles(),
+        listOfNotNull(network.takeUnless { same }, studio)
+    )
+}
+
+/** The first one with a name, which is the one the item's subtitle uses. */
+private fun List<TmdbNamedDto>.toMaker(kind: MakerKind): Maker? = firstNotNullOfOrNull { dto ->
+    dto.name.nullIfBlank()?.takeIf { dto.id > 0 }?.let { Maker(dto.id, it, kind) }
+}
+
+/** /discover results don't say what they are, so the caller does. */
+fun TmdbPageDto<TmdbMultiResultDto>.toWorks(kind: String) = MakerWorks(
+    titles = results.mapNotNull { it.copy(mediaType = kind).toMetadata() },
+    total = totalResults,
+    page = page,
+    hasMore = page < minOf(totalPages, MAX_PAGES)
+)
+
+/** TMDB refuses pages past this. */
+private const val MAX_PAGES = 500
 
 private fun TmdbPageDto<TmdbMultiResultDto>?.toTitles() = this?.results.orEmpty().mapNotNull { it.toMetadata() }
 

@@ -104,6 +104,7 @@ import app.hammock.ui.settings.AboutScreen
 import app.hammock.ui.settings.LicencesScreen
 import app.hammock.ui.settings.SettingsRoute
 import app.hammock.ui.shelf.ShelfRoute
+import app.hammock.ui.studio.StudioRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlin.math.abs
@@ -203,6 +204,13 @@ private fun MediaMetadata.titleDestination() = TitleDestination(
     imageRef = imageRef
 )
 
+/**
+ * Everything by a studio or on a network. [type] is the kind of title it was opened from. Field
+ * names match [StudioViewModel]'s keys.
+ */
+@Serializable
+data class StudioDestination(val id: Long, val name: String, val kind: String, val type: String)
+
 /** App-wide messages (undo after removing an item). */
 @HiltViewModel
 class AppViewModel @Inject constructor(private val messenger: AppMessenger, private val media: MediaRepository) :
@@ -260,7 +268,10 @@ fun HammockApp(
     val titleExtras: @Composable () -> TitleExtrasUi = {
         rememberTitleExtras(
             onOpenItem = { navController.navigate(ItemDetailDestination(it)) },
-            onOpenTitle = { navController.navigate(it.titleDestination()) }
+            onOpenTitle = { navController.navigate(it.titleDestination()) },
+            onOpenMaker = { maker, type ->
+                navController.navigate(StudioDestination(maker.id, maker.name, maker.kind.name, type.name))
+            }
         )
     }
 
@@ -373,6 +384,13 @@ fun HammockApp(
                                 }
                             },
                             extras = titleExtras()
+                        )
+                    }
+                    screen<StudioDestination> {
+                        StudioRoute(
+                            onBack = dropUnlessResumed { navController.popBackStack() },
+                            onOpenItem = { navController.navigate(ItemDetailDestination(it)) },
+                            onOpenTitle = { navController.navigate(it.titleDestination()) }
                         )
                     }
                 }

@@ -401,7 +401,7 @@ private fun LazyListScope.popularSection(shelf: ShelfUiState, actions: PopularAc
                 horizontalArrangement = Arrangement.spacedBy(spacing.gutter),
                 contentPadding = PaddingValues(horizontal = spacing.screenEdge)
             ) {
-                items(shelf.popular, key = { "${it.key.source}:${it.key.externalId}" }, contentType = { "tile" }) {
+                items(shelf.popular, key = { it.key.id }, contentType = { "tile" }) {
                     PopularTile(
                         row = it,
                         adding = it.key in actions.adding,

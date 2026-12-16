@@ -289,6 +289,17 @@
     <string name="detail_score">%1$s/10 on TMDB</string>
     <string name="detail_score_description">Rated %1$s out of 10 on TMDB</string>
     <string name="detail_more_like_this">More like this</string>
+    <string name="studio_open">see everything of theirs</string>
+    <plurals name="studio_movies">
+        <item quantity="one">%1$,d movie</item>
+        <item quantity="other">%1$,d movies</item>
+    </plurals>
+    <plurals name="studio_shows">
+        <item quantity="one">%1$,d show</item>
+        <item quantity="other">%1$,d shows</item>
+    </plurals>
+    <string name="studio_empty_title">Nothing to show</string>
+    <string name="studio_empty_body">TMDB doesn\'t list any movies or shows here yet.</string>
     <string name="detail_runtime_hm">%1$d h %2$d min</string>
     <string name="detail_runtime_m">%1$d min</string>
     <plurals name="detail_episodes">

@@ -27,6 +27,21 @@ object Fixtures {
        {"id":7,"media_type":"movie","title":"Barely Seen","vote_average":10.0,"vote_count":1}]}}
     """
 
+    /** /discover doesn't say what its results are. */
+    const val TMDB_DISCOVER_TV = """
+    {"page":2,"total_pages":3,"total_results":41,"results":[
+       {"id":84958,"name":"Loki","first_air_date":"2021-06-09","vote_average":8.2,"vote_count":13005}]}
+    """
+
+    const val TMDB_TV_MAKERS = """
+    {"id":84958,"name":"Loki","networks":[{"id":2739,"name":"Disney+"}],
+     "production_companies":[{"id":420,"name":"Marvel Studios"},{"id":176762,"name":"Kevin Feige Productions"}]}
+    """
+
+    const val TMDB_TV_SAME_MAKER = """
+    {"id":1,"name":"X","networks":[{"id":49,"name":"HBO"}],"production_companies":[{"id":3268,"name":"HBO"}]}
+    """
+
     const val IGDB_SIMILAR = """
     [{"id":1026,"similar_games":[
        {"id":7346,"name":"Okami","cover":{"id":5,"image_id":"co1"},"first_release_date":1145491200}]}]

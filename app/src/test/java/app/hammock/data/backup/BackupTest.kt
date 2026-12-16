@@ -147,6 +147,9 @@ class BackupTest {
         )
         val good = HammockBackup(exportedAt = Instant.EPOCH, items = listOf(item))
         assertTrue(BackupCodec.decode(BackupCodec.encode(good)) is BackupReadResult.Ready)
+        // TMDB can give a show the same number as a movie; that's two titles, not damage.
+        val pair = good.copy(items = listOf(item, item.copy(id = 2, type = MediaType.TV)))
+        assertTrue(BackupCodec.decode(BackupCodec.encode(pair)) is BackupReadResult.Ready)
 
         val damaged = listOf(
             good.copy(items = listOf(item, item.copy(externalId = "10"))),

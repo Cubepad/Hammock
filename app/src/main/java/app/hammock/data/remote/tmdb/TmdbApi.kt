@@ -30,6 +30,15 @@ interface TmdbApi {
     @GET("tv/{id}?append_to_response=recommendations")
     suspend fun tvWithRecommendations(@Path("id") id: Long): TmdbTvDto
 
+    /** Movies or shows ("movie" or "tv") by a production company or on a network, most popular first. */
+    @GET("discover/{kind}?sort_by=popularity.desc")
+    suspend fun discover(
+        @Path("kind") kind: String,
+        @Query("with_companies") company: Long? = null,
+        @Query("with_networks") network: Long? = null,
+        @Query("page") page: Int = 1
+    ): TmdbPageDto<TmdbMultiResultDto>
+
     @GET("tv/{id}/season/{season}")
     suspend fun season(@Path("id") id: Long, @Path("season") season: Int): TmdbSeasonDto
 

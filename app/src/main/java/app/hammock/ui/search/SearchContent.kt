@@ -386,7 +386,7 @@ private fun ResultsList(
     }
 }
 
-private fun rowKey(row: ResultRow) = "${row.key.source}:${row.key.externalId}"
+private fun rowKey(row: ResultRow) = row.key.id
 
 /** "2024, Denis Villeneuve": the year and the source's subtitle, when there are any. */
 private fun ResultRow.metaLine(): String? =

@@ -296,3 +296,17 @@ Checked on the emulator with animations slowed 10x: tab taps, back from a tab to
 **Checked on the emulator** with a pretend year of 10 titles: every review page in dark and light mode, and at 1.5x text with animations off; the share sheet and the saved picture; a movie, a show and a game page; saving from the row. Once, a similar game's page opened already scrolled down; five further tries opened at the top, and the cause is unknown.
 
 **Tests:** 193 pass, 16 of them new.
+
+## Round 15: movies and shows told apart, studio pages (15 Dec 2026)
+
+- **A movie and a show can share a TMDB number.** The library's unique key is now source, number and type; before, the second of such a pair couldn't be saved. This is the first database migration (version 1 to 2). It only swaps one index and touches no rows. The backup format is unchanged.
+- **Studio pages.** The studio on a movie's page, and the network and studio on a show's page, are links to everything of theirs on TMDB, most popular first.
+  - A studio with both has a Movies / TV shows switch and opens on the kind you came from. A network has shows only.
+  - More load while scrolling. Titles in the library are ticked; the rest have the usual one-tap add.
+  - Only the first studio TMDB lists is linked, which isn't always the best-known one (The Matrix gives Village Roadshow Pictures).
+  - The links need a connection; offline the name stays plain text.
+- With larger system text the posters get wider, so long words in titles don't split.
+
+**Checked on the emulator:** the upgrade, over a real library: all 255 rows in the five tables were identical before and after. Studio and network pages in light mode; a studio page in dark mode, at 1.5x text and offline; opening a title from a studio page and going back. Adding from a studio page and Try again after going back online were not tapped through; they use the same code as Home and have unit tests.
+
+**Tests:** 202 pass, 9 of them new, including one that builds a version 1 database and upgrades it.

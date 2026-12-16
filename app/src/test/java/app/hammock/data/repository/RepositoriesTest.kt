@@ -143,7 +143,7 @@ class RepositoriesTest {
         assertTrue(summaries.single().list.isDefault)
         assertEquals(1, summaries.single().itemCount)
 
-        assertEquals(id, media.observeLibraryKeys().first()[MediaKey(Source.TMDB, "1")])
+        assertEquals(id, media.observeLibraryKeys().first()[MediaKey(MediaType.MOVIE, Source.TMDB, "1")])
     }
 
     @Test
@@ -152,6 +152,16 @@ class RepositoriesTest {
         val b = media.addToLibrary(movie("1"))
         assertEquals(a, b)
         assertEquals(1, media.observeLibrary().first().size)
+    }
+
+    @Test
+    fun aMovieAndAShowWithTheSameTmdbNumberAreTwoTitles() = runTest {
+        val movieId = media.addToLibrary(movie("1399", "The Movie"))
+        val showId = media.addToLibrary(show("1399", "The Show"))
+        assertEquals(setOf("The Movie", "The Show"), media.observeLibrary().first().map { it.title }.toSet())
+        val keys = media.observeLibraryKeys().first()
+        assertEquals(movieId, keys[movie("1399").key])
+        assertEquals(showId, keys[show("1399").key])
     }
 
     @Test

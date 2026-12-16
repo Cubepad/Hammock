@@ -90,6 +90,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -136,6 +137,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.hammock.R
 import app.hammock.data.remote.ImageUrls
+import app.hammock.domain.model.Maker
 import app.hammock.domain.model.MediaItem
 import app.hammock.domain.model.MediaMetadata
 import app.hammock.domain.model.MediaType
@@ -485,7 +487,7 @@ private fun DetailContent(
         verticalArrangement = Arrangement.spacedBy(spacing.xl),
         modifier = Modifier.fillMaxSize()
     ) {
-        item(key = "hero") { Hero(item.heroInfo(extras.state.score), listState, tracker, finish) }
+        item(key = "hero") { Hero(item.heroInfo(extras.state.score), listState, tracker, finish, extras) }
         item(key = "actions") { DetailActions(state, item, actions, edge.entrance(1)) }
         if (!item.overview.isNullOrBlank()) {
             item(key = "about") { Overview(item.overview, item.source, edge.entrance(2)) }
@@ -555,7 +557,8 @@ internal fun Hero(
     item: HeroInfo,
     listState: LazyListState,
     tracker: HeroTitleTracker? = null,
-    finish: FinishMoment? = null
+    finish: FinishMoment? = null,
+    extras: TitleExtrasUi = TitleExtrasUi()
 ) {
     val spacing = HammockTheme.spacing
     val background = MaterialTheme.colorScheme.background
@@ -718,14 +721,19 @@ internal fun Hero(
                     }
                     .semantics { heading() }
             )
-            item.subtitle?.let {
-                Text(
-                    it,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(top = spacing.xs)
-                )
+            val linked = item.type == MediaType.MOVIE || item.type == MediaType.TV
+            if (linked) {
+                MakerLinks(item.subtitle, extras.state.makers) { extras.onOpenMaker(it, item.type) }
+            } else {
+                item.subtitle?.let {
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(top = spacing.xs)
+                    )
+                }
             }
             // Not out yet: the release date leads, in the accent, in place of the year.
             val release = releaseLabel(item.releaseDate, full = true)
@@ -735,7 +743,8 @@ internal fun Hero(
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(spacing.sm, Alignment.CenterHorizontally),
                     verticalArrangement = Arrangement.spacedBy(spacing.sm),
-                    modifier = Modifier.padding(top = spacing.md)
+                    // The links above already leave a gap: their touch targets are taller than their text.
+                    modifier = Modifier.padding(top = if (linked && item.subtitle != null) 0.dp else spacing.md)
                 ) {
                     release?.let {
                         Pill(
@@ -759,6 +768,68 @@ internal fun Hero(
         }
     }
 }
+
+/**
+ * Who made a movie or show. The saved [name] is there from the start; once the makers have loaded
+ * it becomes a link to everything of theirs, and a show's studio joins its network.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun MakerLinks(name: String?, makers: List<Maker>, onOpen: (Maker) -> Unit) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(HammockTheme.spacing.lg, Alignment.CenterHorizontally),
+        itemVerticalAlignment = Alignment.CenterVertically
+    ) {
+        val first = makers.firstOrNull()
+        (first?.name ?: name)?.let { MakerLink(it, first, onOpen) }
+        makers.drop(1).forEach { maker ->
+            key(maker) {
+                var shown by remember { mutableStateOf(false) }
+                LaunchedEffect(Unit) { shown = true }
+                AnimatedVisibility(visible = shown, enter = fadeIn() + expandHorizontally(hammockSpring())) {
+                    MakerLink(maker.name, maker, onOpen)
+                }
+            }
+        }
+    }
+}
+
+/** One maker: plain text until there is somewhere to go, then in the accent with a chevron. */
+@Composable
+private fun MakerLink(name: String, maker: Maker?, onOpen: (Maker) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val color by animateColorAsState(if (maker != null) scheme.primary else scheme.onSurfaceVariant, label = "maker")
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .heightIn(min = HammockTheme.tokens.minTouchTarget)
+            .then(
+                if (maker != null) {
+                    Modifier.springyClickable(onClickLabel = stringResource(R.string.studio_open)) { onOpen(maker) }
+                } else {
+                    Modifier
+                }
+            )
+    ) {
+        Text(
+            name,
+            style = MaterialTheme.typography.titleMedium,
+            color = color,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.weight(1f, fill = false)
+        )
+        AnimatedVisibility(visible = maker != null, enter = fadeIn() + expandHorizontally(hammockSpring())) {
+            Icon(
+                painterResource(R.drawable.ic_chevron_right),
+                contentDescription = null,
+                tint = color,
+                modifier = Modifier.size(MAKER_CHEVRON)
+            )
+        }
+    }
+}
+
+private val MAKER_CHEVRON = 20.dp
 
 /** The audience score, named as TMDB's and out of 10, so it never reads as your own star rating. */
 @Composable

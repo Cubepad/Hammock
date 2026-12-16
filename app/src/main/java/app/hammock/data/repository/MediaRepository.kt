@@ -15,6 +15,8 @@ import app.hammock.data.remote.map
 import app.hammock.data.remote.openlibrary.OpenLibraryDataSource
 import app.hammock.data.remote.tmdb.TmdbDataSource
 import app.hammock.data.remote.tmdb.TvShowDetails
+import app.hammock.domain.model.Maker
+import app.hammock.domain.model.MakerWorks
 import app.hammock.domain.model.MediaItem
 import app.hammock.domain.model.MediaKey
 import app.hammock.domain.model.MediaMetadata
@@ -140,37 +142,41 @@ class MediaRepository @Inject constructor(
 
     private data class ExtrasEntry(val extras: TitleExtras, val fetchedAt: Instant)
 
-    private val extrasCache = object : LinkedHashMap<Pair<MediaType, MediaKey>, ExtrasEntry>(32, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Pair<MediaType, MediaKey>, ExtrasEntry>) =
+    private val extrasCache = object : LinkedHashMap<MediaKey, ExtrasEntry>(32, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<MediaKey, ExtrasEntry>) =
             size > EXTRAS_CACHE_SIZE
     }
 
     /**
-     * The audience score and similar titles for an item page: TMDB for movies and shows, IGDB for
+     * The audience score, similar titles and makers for an item page: TMDB for movies and shows, IGDB for
      * games (similar titles only). Open Library has neither, so books get nothing and no call is
      * made. One call per title, kept for the session like [popular]; never saved.
      */
-    suspend fun extras(type: MediaType, key: MediaKey): NetworkResult<TitleExtras> {
-        if (type == MediaType.BOOK) return NetworkResult.Success(TitleExtras())
+    suspend fun extras(key: MediaKey): NetworkResult<TitleExtras> {
+        if (key.type == MediaType.BOOK) return NetworkResult.Success(TitleExtras())
         val now = clock.instant()
-        // TMDB numbers movies and shows separately, so the id alone isn't enough.
-        val cacheKey = type to key
-        synchronized(extrasCache) { extrasCache[cacheKey] }
+        synchronized(extrasCache) { extrasCache[key] }
             ?.takeIf { it.fetchedAt.plus(POPULAR_TTL).isAfter(now) }
             ?.let { return NetworkResult.Success(it.extras) }
-        val result = when (type) {
+        val result = when (key.type) {
             MediaType.GAME -> igdb.similar(key.externalId).map { TitleExtras(similar = it) }
-            else -> tmdb.extras(key.externalId, tv = type == MediaType.TV)
+            else -> tmdb.extras(key.externalId, tv = key.type == MediaType.TV)
         }.map { extras -> extras.copy(similar = extras.similar.filter { it.key != key }.distinctBy { it.key }) }
         if (result is NetworkResult.Success) {
-            synchronized(extrasCache) { extrasCache[cacheKey] = ExtrasEntry(result.data, now) }
+            synchronized(extrasCache) { extrasCache[key] = ExtrasEntry(result.data, now) }
         }
         return result
     }
 
+    /** One page of what a studio or network has made, of one [type] (movies or shows). */
+    suspend fun works(maker: Maker, type: MediaType, page: Int): NetworkResult<MakerWorks> =
+        tmdb.works(maker, tv = type == MediaType.TV, page = page)
+
     /** Library ids by source key, so search results can show a checkmark. */
     fun observeLibraryKeys(): Flow<Map<MediaKey, Long>> =
-        itemDao.observeLibraryKeys().map { rows -> rows.associate { MediaKey(it.source, it.externalId) to it.id } }
+        itemDao.observeLibraryKeys().map { rows ->
+            rows.associate { MediaKey(it.type, it.source, it.externalId) to it.id }
+        }
 
     // endregion
 
@@ -197,7 +203,7 @@ class MediaRepository @Inject constructor(
      * already saved keeps its own. Returns the item id.
      */
     suspend fun addToLibrary(metadata: MediaMetadata, listIds: Set<Long>? = null, status: Status = Status.WANT): Long {
-        val existing = itemDao.getByKey(metadata.source, metadata.externalId)
+        val existing = itemDao.getByKey(metadata.type, metadata.source, metadata.externalId)
         val itemId = existing?.id ?: run {
             val details = fetchDetails(metadata)
             val now = clock.instant()
@@ -205,7 +211,13 @@ class MediaRepository @Inject constructor(
             // Without details, mark it stale so the next refresh fills it in.
             val refreshedAt = if (details is NetworkResult.Success) now else Instant.EPOCH
             val id = itemDao.insert(merged.toNewEntity(now, refreshedAt))
-            if (id == -1L) requireNotNull(itemDao.getByKey(metadata.source, metadata.externalId)).id else id
+            if (id ==
+                -1L
+            ) {
+                requireNotNull(itemDao.getByKey(metadata.type, metadata.source, metadata.externalId)).id
+            } else {
+                id
+            }
         }
         val targets = listIds ?: setOf(lists.ensureDefaultList())
         targets.forEach { lists.addItemToList(it, itemId) }

@@ -128,7 +128,7 @@ fun TitleScreen(
             ) {
                 item(key = "hero") {
                     val score = meta.score ?: extras.state.score
-                    Hero(meta.copy(score = score).heroInfo(), listState, tracker)
+                    Hero(meta.copy(score = score).heroInfo(), listState, tracker, extras = extras)
                 }
                 item(key = "save") { SaveCard(state, onAdd, onChooseLists, cards.entrance(1)) }
                 item(key = "about") { About(state, onRetry, cards.entrance(2)) }

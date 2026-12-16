@@ -699,7 +699,7 @@ private fun Popular(state: HomeUiState, adding: Set<MediaKey>, actions: HomeActi
                         modifier = Modifier.testTag(HomeTestTags.POPULAR)
                     ) {
                         items(popular.rows, key = {
-                            "${it.key.source}:${it.key.externalId}"
+                            it.key.id
                         }, contentType = { "tile" }) {
                             PopularTile(
                                 row = it,
@@ -727,7 +727,8 @@ internal fun PopularTile(
     adding: Boolean,
     onAdd: (Status) -> Unit,
     onOpen: () -> Unit,
-    onChooseLists: () -> Unit
+    onChooseLists: () -> Unit,
+    modifier: Modifier = Modifier.width(POPULAR_TILE)
 ) {
     var choosing by remember { mutableStateOf(false) }
     val addAs = stringResource(R.string.add_as_label)
@@ -742,8 +743,7 @@ internal fun PopularTile(
         listOfNotNull(meta.title, typeLabel, meta.year?.toString(), spokenScore, state).joinToString(", ")
     Column(
         verticalArrangement = Arrangement.spacedBy(spacing.xs),
-        modifier = Modifier
-            .width(POPULAR_TILE)
+        modifier = modifier
             .combinedClickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,

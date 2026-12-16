@@ -7,6 +7,7 @@ import kotlinx.serialization.Serializable
 data class TmdbPageDto<T>(
     val page: Int = 1,
     val results: List<T> = emptyList(),
+    @SerialName("total_pages") val totalPages: Int = 0,
     @SerialName("total_results") val totalResults: Int = 0
 )
 
@@ -70,6 +71,7 @@ data class TmdbTvDto(
     @SerialName("episode_run_time") val episodeRunTime: List<Int> = emptyList(),
     val genres: List<TmdbNamedDto> = emptyList(),
     val networks: List<TmdbNamedDto> = emptyList(),
+    @SerialName("production_companies") val productionCompanies: List<TmdbNamedDto> = emptyList(),
     @SerialName("number_of_episodes") val numberOfEpisodes: Int? = null,
     @SerialName("number_of_seasons") val numberOfSeasons: Int? = null,
     val seasons: List<TmdbSeasonSummaryDto> = emptyList(),

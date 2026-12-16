@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.hammock.data.remote.getOrNull
 import app.hammock.data.repository.MediaRepository
+import app.hammock.domain.model.Maker
 import app.hammock.domain.model.MediaKey
 import app.hammock.domain.model.MediaType
 import app.hammock.domain.model.Source
@@ -23,12 +24,14 @@ data class TitleExtrasUiState(
     /** The source's audience score, out of 10. */
     val score: Double? = null,
     /** "More like this", each marked when it's already in the library. */
-    val similar: List<ResultRow> = emptyList()
+    val similar: List<ResultRow> = emptyList(),
+    /** Who made it, each with a page of its own. Movies and shows only. */
+    val makers: List<Maker> = emptyList()
 )
 
 /**
- * The audience score and "More like this" for an item page, whether the title is saved (the route
- * has its library id) or not (the route names its source). Both are extras: when they can't be
+ * The audience score, makers and "More like this" for an item page, whether the title is saved (the route
+ * has its library id) or not (the route names its source). These are extras: when they can't be
  * fetched the page simply goes without.
  */
 @HiltViewModel
@@ -41,7 +44,8 @@ class TitleExtrasViewModel @Inject constructor(savedStateHandle: SavedStateHandl
         combine(extras, media.observeLibraryKeys()) { extras, library ->
             TitleExtrasUiState(
                 score = extras.score,
-                similar = extras.similar.map { ResultRow(it, library[it.key], adding = false) }
+                similar = extras.similar.map { ResultRow(it, library[it.key], adding = false) },
+                makers = extras.makers
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), TitleExtrasUiState())
 
@@ -49,15 +53,15 @@ class TitleExtrasViewModel @Inject constructor(savedStateHandle: SavedStateHandl
         viewModelScope.launch {
             val itemId = savedStateHandle.get<Long>(ItemDetailViewModel.ITEM_ID_KEY)
             val target = if (itemId != null) {
-                media.getItem(itemId)?.let { it.type to it.key }
+                media.getItem(itemId)?.key
             } else {
-                MediaType.valueOf(requireNotNull(savedStateHandle.get<String>(TitleViewModel.TYPE_KEY))) to
-                    MediaKey(
-                        Source.valueOf(requireNotNull(savedStateHandle.get<String>(TitleViewModel.SOURCE_KEY))),
-                        requireNotNull(savedStateHandle.get<String>(TitleViewModel.EXTERNAL_ID_KEY))
-                    )
+                MediaKey(
+                    MediaType.valueOf(requireNotNull(savedStateHandle.get<String>(TitleViewModel.TYPE_KEY))),
+                    Source.valueOf(requireNotNull(savedStateHandle.get<String>(TitleViewModel.SOURCE_KEY))),
+                    requireNotNull(savedStateHandle.get<String>(TitleViewModel.EXTERNAL_ID_KEY))
+                )
             }
-            target?.let { (type, key) -> media.extras(type, key).getOrNull() }?.let { extras.value = it }
+            target?.let { media.extras(it).getOrNull() }?.let { extras.value = it }
         }
     }
 

@@ -14,7 +14,8 @@ import java.time.LocalDate
 @Entity(
     tableName = "media_items",
     indices = [
-        Index(value = ["source", "externalId"], unique = true),
+        // TMDB numbers movies and shows separately, so the type is part of what makes a title unique.
+        Index(value = ["source", "externalId", "type"], unique = true),
         Index(value = ["status"])
     ]
 )

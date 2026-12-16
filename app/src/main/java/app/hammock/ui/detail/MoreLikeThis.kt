@@ -13,8 +13,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.hammock.R
+import app.hammock.domain.model.Maker
 import app.hammock.domain.model.MediaKey
 import app.hammock.domain.model.MediaMetadata
+import app.hammock.domain.model.MediaType
 import app.hammock.domain.model.Status
 import app.hammock.ui.components.ScreenSection
 import app.hammock.ui.home.PopularTile
@@ -23,14 +25,15 @@ import app.hammock.ui.search.SearchListPicker
 import app.hammock.ui.search.SearchViewModel
 import app.hammock.ui.theme.HammockTheme
 
-/** Everything an item page needs to show its score and "More like this". */
+/** Everything an item page needs to show its score, makers and "More like this". */
 @Immutable
 data class TitleExtrasUi(
     val state: TitleExtrasUiState = TitleExtrasUiState(),
     val adding: Set<MediaKey> = emptySet(),
     val onAdd: (ResultRow, Status) -> Unit = { _, _ -> },
     val onOpen: (ResultRow) -> Unit = {},
-    val onChooseLists: (ResultRow) -> Unit = {}
+    val onChooseLists: (ResultRow) -> Unit = {},
+    val onOpenMaker: (Maker, MediaType) -> Unit = { _, _ -> }
 )
 
 /**
@@ -41,6 +44,7 @@ data class TitleExtrasUi(
 fun rememberTitleExtras(
     onOpenItem: (Long) -> Unit,
     onOpenTitle: (MediaMetadata) -> Unit,
+    onOpenMaker: (Maker, MediaType) -> Unit,
     viewModel: TitleExtrasViewModel = hiltViewModel(),
     saver: SearchViewModel = hiltViewModel()
 ): TitleExtrasUi {
@@ -53,7 +57,8 @@ fun rememberTitleExtras(
         adding = adding,
         onAdd = saver::add,
         onOpen = { row -> row.libraryId?.let(onOpenItem) ?: onOpenTitle(row.metadata) },
-        onChooseLists = saver::openListPicker
+        onChooseLists = saver::openListPicker,
+        onOpenMaker = onOpenMaker
     )
 }
 
@@ -69,7 +74,7 @@ internal fun MoreLikeThis(extras: TitleExtrasUi, index: Int, modifier: Modifier 
         ) {
             items(
                 extras.state.similar,
-                key = { "${it.key.source}:${it.key.externalId}" },
+                key = { it.key.id },
                 contentType = { "tile" }
             ) { row ->
                 PopularTile(
