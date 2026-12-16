@@ -3,21 +3,20 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="68"
-    android:viewportHeight="68">
+    android:viewportWidth="700"
+    android:viewportHeight="700">
     <group
-        android:translateX="-20"
-        android:translateY="-22">
+        android:translateX="-190"
+        android:translateY="-168">
         <path
             android:fillColor="#FFFFFFFF"
-            android:pathData="M28,38m-4.5,0a4.5,4.5 0,1 1,9 0a4.5,4.5 0,1 1,-9 0M80,38m-4.5,0a4.5,4.5 0,1 1,9 0a4.5,4.5 0,1 1,-9 0" />
-        <path
-            android:pathData="M28,38L38,50M80,38L70,50"
-            android:strokeWidth="4.5"
-            android:strokeColor="#FFFFFFFF"
-            android:strokeLineCap="round" />
+            android:pathData="M336,478A204,204 0,0 1,744 478Z" />
         <path
             android:fillColor="#FFFFFFFF"
-            android:pathData="M35,47Q54,92 73,47Q54,68 35,47Z" />
+            android:pathData="M222,520C350,692 730,692 858,520C768,842 312,842 222,520Z" />
+        <path
+            android:pathData="M190,477L222,520C350,692 730,692 858,520L890,477"
+            android:strokeWidth="30"
+            android:strokeColor="#FFFFFFFF" />
     </group>
 </vector>

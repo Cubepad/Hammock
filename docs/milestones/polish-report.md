@@ -271,3 +271,11 @@ Checked on the emulator with animations slowed 10x: tab taps, back from a tab to
 - The home screen draws widgets itself and doesn't load an app's font files, so the Now widget showed the system font. `WidgetText` now draws the words in DM Sans (headings) and Figtree (the rest), and sends them as tinted pictures. They still follow light and dark mode and the system font size, and TalkBack still reads them.
 - The fade behind the text on the small widget is darker, so a poster's own logo doesn't fight the title.
 - The widget picker's preview still shows its "Now" title in the system font.
+
+## Round 13: new app icon (15 Dec 2026)
+
+- **The icon is now a hammock strung in front of a sunset.** The sky, sun and sea are the background layer; the hammock, its ropes and their soft shadow are the foreground layer. The layers are 432 px PNGs, because Android vectors can't blur a shadow.
+- **Themed icons have their own drawing:** the half sun and the hammock in one colour.
+- **The status bar icon matches.**
+- The old fallback WebPs are gone. Android 13, the oldest version supported, always uses the adaptive icon.
+- The source artwork is in `design/dusk-icon`.
