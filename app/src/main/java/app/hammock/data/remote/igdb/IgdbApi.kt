@@ -43,6 +43,10 @@ object IgdbQueries {
 
     fun byId(id: Long): String = "fields $FIELDS; where id = $id; limit 1;"
 
+    /** The games IGDB lists as similar to [id], each with enough to show and save it. */
+    fun similar(id: Long): String =
+        "fields ${FIELDS.split(',').joinToString(",") { "similar_games.$it" }}; where id = $id; limit 1;"
+
     /**
      * Games released between [sinceEpochSeconds] and [nowEpochSeconds], most anticipated first
      * (IGDB's "hypes" count follows before release). Editions and ports are left out.

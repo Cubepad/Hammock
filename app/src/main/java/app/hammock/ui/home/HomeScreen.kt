@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -117,6 +118,7 @@ import app.hammock.ui.components.labelRes
 import app.hammock.ui.components.lines
 import app.hammock.ui.components.pluralLabelRes
 import app.hammock.ui.components.rememberHeaderCollapse
+import app.hammock.ui.components.scoreText
 import app.hammock.ui.motion.reduceMotion
 import app.hammock.ui.motion.screenReaderOn
 import app.hammock.ui.motion.springyClickable
@@ -734,7 +736,10 @@ internal fun PopularTile(
     val scheme = MaterialTheme.colorScheme
     val typeLabel = stringResource(meta.type.labelRes())
     val state = if (row.inLibrary) stringResource(R.string.search_in_library) else null
-    val description = listOfNotNull(meta.title, typeLabel, meta.year?.toString(), state).joinToString(", ")
+    val score = meta.score?.let { scoreText(it) }
+    val spokenScore = score?.let { stringResource(R.string.detail_score_description, it) }
+    val description =
+        listOfNotNull(meta.title, typeLabel, meta.year?.toString(), spokenScore, state).joinToString(", ")
     Column(
         verticalArrangement = Arrangement.spacedBy(spacing.xs),
         modifier = Modifier
@@ -818,11 +823,29 @@ internal fun PopularTile(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = spacing.xs)
         )
-        meta.year?.let {
-            Text(it.toString(), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            meta.year?.let {
+                Text(it.toString(), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+            }
+            score?.let {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        painterResource(R.drawable.ic_star_filled),
+                        contentDescription = null,
+                        tint = scheme.primary,
+                        modifier = Modifier.size(SCORE_STAR)
+                    )
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                }
+            }
         }
     }
 }
+
+private val SCORE_STAR = 14.dp
 
 /** Grey poster shapes while popular titles load. */
 @Composable

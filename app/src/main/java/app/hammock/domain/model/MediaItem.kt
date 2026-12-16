@@ -54,7 +54,15 @@ data class MediaMetadata(
     val genres: List<String> = emptyList(),
     val runtimeMinutes: Int? = null,
     val totalUnits: Int? = null,
-    val releaseDate: LocalDate? = null
+    val releaseDate: LocalDate? = null,
+    /** The source's audience score out of 10 (TMDB only). Shown, never saved, so it stays current. */
+    val score: Double? = null
 ) {
     val key: MediaKey get() = MediaKey(source, externalId)
 }
+
+/**
+ * What an item page shows beyond the saved details: the audience score and titles like this one.
+ * Fetched when the page opens and kept for the session only.
+ */
+data class TitleExtras(val score: Double? = null, val similar: List<MediaMetadata> = emptyList())

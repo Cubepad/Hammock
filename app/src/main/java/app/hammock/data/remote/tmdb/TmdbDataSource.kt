@@ -6,6 +6,7 @@ import app.hammock.data.remote.map
 import app.hammock.data.remote.safeApiCall
 import app.hammock.domain.model.EpisodeMetadata
 import app.hammock.domain.model.MediaMetadata
+import app.hammock.domain.model.TitleExtras
 import javax.inject.Inject
 
 interface TmdbDataSource {
@@ -16,6 +17,9 @@ interface TmdbDataSource {
     suspend fun trending(tv: Boolean): NetworkResult<List<MediaMetadata>>
     suspend fun tv(id: String): NetworkResult<TvShowDetails>
     suspend fun season(id: String, season: Int): NetworkResult<List<EpisodeMetadata>>
+
+    /** The audience score and TMDB's recommendations for a movie ([tv] false) or show ([tv] true). */
+    suspend fun extras(id: String, tv: Boolean): NetworkResult<TitleExtras>
 }
 
 class TmdbRemoteDataSource @Inject constructor(private val api: TmdbApi, private val credentials: ApiCredentials) :
@@ -39,6 +43,19 @@ class TmdbRemoteDataSource @Inject constructor(private val api: TmdbApi, private
     override suspend fun season(id: String, season: Int): NetworkResult<List<EpisodeMetadata>> {
         val numericId = id.toLongOrNull() ?: return NetworkResult.NotFound
         return call { api.season(numericId, season) }.map { it.toEpisodes() }
+    }
+
+    override suspend fun extras(id: String, tv: Boolean): NetworkResult<TitleExtras> {
+        val numericId = id.toLongOrNull() ?: return NetworkResult.NotFound
+        return call {
+            if (tv) {
+                api.tvWithRecommendations(
+                    numericId
+                ).toExtras()
+            } else {
+                api.movieWithRecommendations(numericId).toExtras()
+            }
+        }
     }
 
     private suspend fun <T> call(block: suspend () -> T): NetworkResult<T> {

@@ -90,13 +90,16 @@ import app.hammock.ui.calendar.CalendarRoute
 import app.hammock.ui.common.AppMessage
 import app.hammock.ui.common.AppMessenger
 import app.hammock.ui.detail.ItemDetailRoute
+import app.hammock.ui.detail.TitleExtrasUi
 import app.hammock.ui.detail.TitleRoute
+import app.hammock.ui.detail.rememberTitleExtras
 import app.hammock.ui.history.HistoryRoute
 import app.hammock.ui.home.HomeRoute
 import app.hammock.ui.lists.ListDetailRoute
 import app.hammock.ui.lists.ListsRoute
 import app.hammock.ui.motion.LocalEntranceEnabled
 import app.hammock.ui.motion.reduceMotion
+import app.hammock.ui.review.YearReviewRoute
 import app.hammock.ui.settings.AboutScreen
 import app.hammock.ui.settings.LicencesScreen
 import app.hammock.ui.settings.SettingsRoute
@@ -155,6 +158,10 @@ data object ListsDestination
 
 @Serializable
 data object HistoryDestination
+
+/** The year in review. The field name matches [YearReviewViewModel]'s key. */
+@Serializable
+data class YearReviewDestination(val year: Int)
 
 @Serializable
 data object CalendarDestination
@@ -250,6 +257,13 @@ fun HammockApp(
         )
     }
 
+    val titleExtras: @Composable () -> TitleExtrasUi = {
+        rememberTitleExtras(
+            onOpenItem = { navController.navigate(ItemDetailDestination(it)) },
+            onOpenTitle = { navController.navigate(it.titleDestination()) }
+        )
+    }
+
     Box(
         modifier
             .fillMaxSize()
@@ -314,7 +328,14 @@ fun HammockApp(
                     screen<HistoryDestination> {
                         HistoryRoute(
                             onBack = dropUnlessResumed { navController.popBackStack() },
-                            onOpenItem = { navController.navigate(ItemDetailDestination(it)) }
+                            onOpenItem = { navController.navigate(ItemDetailDestination(it)) },
+                            onOpenReview = { navController.navigate(YearReviewDestination(it)) }
+                        )
+                    }
+                    screen<YearReviewDestination> {
+                        YearReviewRoute(
+                            onBack = dropUnlessResumed { navController.popBackStack() },
+                            snackbarHostState = snackbarHostState
                         )
                     }
                     screen<CalendarDestination> {
@@ -338,7 +359,10 @@ fun HammockApp(
                         LicencesScreen(onBack = dropUnlessResumed { navController.popBackStack() })
                     }
                     screen<ItemDetailDestination> {
-                        ItemDetailRoute(onBack = dropUnlessResumed { navController.popBackStack() })
+                        ItemDetailRoute(
+                            onBack = dropUnlessResumed { navController.popBackStack() },
+                            extras = titleExtras()
+                        )
                     }
                     screen<TitleDestination> {
                         TitleRoute(
@@ -347,7 +371,8 @@ fun HammockApp(
                                 navController.navigate(ItemDetailDestination(id)) {
                                     popUpTo<TitleDestination> { inclusive = true }
                                 }
-                            }
+                            },
+                            extras = titleExtras()
                         )
                     }
                 }
@@ -445,8 +470,10 @@ private inline fun <reified T : Any> NavGraphBuilder.screen(noinline content: @C
             Modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    clip = corner > 0.dp
-                    shape = RoundedCornerShape(corner)
+                    // The easing can round to a hair past its end, and a negative corner crashes Compose.
+                    val radius = corner.coerceAtLeast(0.dp)
+                    clip = radius > 0.dp
+                    shape = RoundedCornerShape(radius)
                 }
                 .background(MaterialTheme.colorScheme.background)
         ) {
@@ -622,6 +649,8 @@ private fun AppSnackbar(data: SnackbarData) {
     }
     val actionColors = ButtonDefaults.textButtonColors(contentColor = SnackbarDefaults.actionColor)
     Snackbar(
+        // The margin Material gives its own snackbars, which this overload leaves out.
+        modifier = Modifier.padding(12.dp),
         shape = MaterialTheme.shapes.large,
         action = {
             Row {

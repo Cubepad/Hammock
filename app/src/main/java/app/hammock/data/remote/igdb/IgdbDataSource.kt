@@ -16,6 +16,9 @@ interface IgdbDataSource {
 
     /** Recent releases people have been waiting for. */
     suspend fun popular(): NetworkResult<List<MediaMetadata>>
+
+    /** Games like this one. */
+    suspend fun similar(id: String): NetworkResult<List<MediaMetadata>>
 }
 
 class IgdbRemoteDataSource @Inject constructor(
@@ -41,6 +44,13 @@ class IgdbRemoteDataSource @Inject constructor(
         return when (result) {
             is NetworkResult.Success -> result.data?.let { NetworkResult.Success(it) } ?: NetworkResult.NotFound
             is NetworkResult.Failure -> result
+        }
+    }
+
+    override suspend fun similar(id: String): NetworkResult<List<MediaMetadata>> {
+        val numericId = id.toLongOrNull() ?: return NetworkResult.NotFound
+        return withToken { auth ->
+            games(auth, IgdbQueries.similar(numericId)).flatMap { it.similarGames }.mapNotNull { it.toMetadata() }
         }
     }
 

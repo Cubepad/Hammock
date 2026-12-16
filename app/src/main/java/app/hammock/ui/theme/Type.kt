@@ -7,6 +7,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import app.hammock.R
 
 // DM Sans (titleLarge and up) and Figtree (everything else), bundled as variable fonts in res/font.
@@ -69,6 +70,10 @@ private fun TextStyle.body(weight: Int): TextStyle =
     )
 
 private val Base = Typography()
+
+/** A number that is the whole point of its page (year in review). Larger than any Material style. */
+internal val HeroNumber: TextStyle =
+    Base.displayLarge.copy(fontSize = 104.sp, lineHeight = 108.sp).heading(700, tight = true)
 
 // Material's default sizes and line heights are kept; only families, weights and tracking change.
 // Emphasized styles (Expressive) use the same family one weight step heavier.

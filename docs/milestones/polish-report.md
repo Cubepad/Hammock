@@ -279,3 +279,20 @@ Checked on the emulator with animations slowed 10x: tab taps, back from a tab to
 - **The status bar icon matches.**
 - The old fallback WebPs are gone. Android 13, the oldest version supported, always uses the adaptive icon.
 - The source artwork is in `design/dusk-icon`.
+
+## Round 14: year in review, More like this, TMDB scores (15 Dec 2026)
+
+- **Year in review.** History shows a "Your 2026 in review" card once a year has at least 3 finished titles.
+  - Up to 7 pages: posters dropping into a hammock that sags as each lands, the total by type, the busiest month, hours and pages, favourites, top genre and author and best streak, then the card to share. Pages with nothing to show are left out.
+  - Swipe, tap the sides or use Next. Nothing moves on by itself.
+  - The share card is a 1080 x 1350 PNG, always in the light sunset. It is written to the app's cache and handed to Android's share sheet, so nothing leaves the phone until the user picks an app.
+- **More like this.** A row at the end of movie, show and game pages, with one tap to save and press and hold for other choices. It uses TMDB's recommendations (its "similar" list was close to random when checked) and IGDB's similar games. Books have no row.
+- **TMDB scores.** Movies and shows show "8.4/10 on TMDB" on their page and a smaller score on poster tiles. Titles with fewer than 10 votes show none. Scores and similar titles are kept in memory for 6 hours, not in the database, so they need a connection and there is no schema change.
+
+**Fixed on the way:**
+- A crash when opening a page. The page's corner radius could round to just below zero at the end of the opening animation, which Compose rejects. It had been possible since Round 11.
+- The "Added to Want to" message touched both edges of the screen.
+
+**Checked on the emulator** with a pretend year of 10 titles: every review page in dark and light mode, and at 1.5x text with animations off; the share sheet and the saved picture; a movie, a show and a game page; saving from the row. Once, a similar game's page opened already scrolled down; five further tries opened at the top, and the cause is unknown.
+
+**Tests:** 193 pass, 16 of them new.

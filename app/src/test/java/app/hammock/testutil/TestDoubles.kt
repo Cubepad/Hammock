@@ -16,6 +16,7 @@ import app.hammock.domain.model.EpisodeMetadata
 import app.hammock.domain.model.MediaMetadata
 import app.hammock.domain.model.MediaType
 import app.hammock.domain.model.Source
+import app.hammock.domain.model.TitleExtras
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -82,6 +83,12 @@ class FakeTmdb : TmdbDataSource {
         failDetails ?: details[id]?.let { NetworkResult.Success(it) } ?: NetworkResult.NotFound
     override suspend fun tv(id: String) =
         failDetails ?: tvDetails[id]?.let { NetworkResult.Success(it) } ?: NetworkResult.NotFound
+    var extrasResult: NetworkResult<TitleExtras> = NetworkResult.Success(TitleExtras())
+    var extrasCalls = 0
+    override suspend fun extras(id: String, tv: Boolean): NetworkResult<TitleExtras> {
+        extrasCalls++
+        return extrasResult
+    }
     override suspend fun season(id: String, season: Int) =
         seasons[id to season]?.let { NetworkResult.Success(it) } ?: NetworkResult.NotFound
 }
@@ -92,6 +99,8 @@ class FakeIgdb : IgdbDataSource {
     var popularResult: NetworkResult<List<MediaMetadata>> = NetworkResult.Success(emptyList())
     override suspend fun game(id: String): NetworkResult<MediaMetadata> = NetworkResult.NotFound
     override suspend fun popular() = popularResult
+    var similarResult: NetworkResult<List<MediaMetadata>> = NetworkResult.Success(emptyList())
+    override suspend fun similar(id: String) = similarResult
 }
 
 class FakeOpenLibrary : OpenLibraryDataSource {

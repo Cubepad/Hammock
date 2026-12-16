@@ -61,6 +61,7 @@ import app.hammock.domain.model.Status
 import app.hammock.domain.rules.History
 import app.hammock.domain.rules.HistoryEntry
 import app.hammock.domain.rules.HistoryRules
+import app.hammock.domain.rules.YearReviewRules
 import app.hammock.domain.rules.YearSummary
 import app.hammock.ui.components.ChromeButton
 import app.hammock.ui.components.EmptyState
@@ -97,6 +98,7 @@ object HistoryTestTags {
     const val PREVIOUS_YEAR = "history-previous-year"
     const val NEXT_YEAR = "history-next-year"
     const val TOTAL = "history-total"
+    const val REVIEW = "history-review"
 
     fun row(id: Long) = "history-row-$id"
 }
@@ -105,10 +107,17 @@ object HistoryTestTags {
 fun HistoryRoute(
     onBack: () -> Unit,
     onOpenItem: (Long) -> Unit,
+    onOpenReview: (Int) -> Unit,
     viewModel: HistoryViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    HistoryScreen(state, onBack = onBack, onOpenItem = onOpenItem, onSelectYear = viewModel::selectYear)
+    HistoryScreen(
+        state,
+        onBack = onBack,
+        onOpenItem = onOpenItem,
+        onSelectYear = viewModel::selectYear,
+        onOpenReview = onOpenReview
+    )
 }
 
 /**
@@ -122,7 +131,8 @@ fun HistoryScreen(
     onBack: () -> Unit,
     onOpenItem: (Long) -> Unit,
     onSelectYear: (Int) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onOpenReview: (Int) -> Unit = {}
 ) {
     val spacing = HammockTheme.spacing
     val rangePx = with(LocalDensity.current) { HEADER_RANGE.toPx() }
@@ -169,6 +179,16 @@ fun HistoryScreen(
             ) {
                 item(key = "year", contentType = "year") {
                     YearCard(history, onSelectYear, Modifier.entrance(0))
+                }
+                item(key = "review", contentType = "review") {
+                    // Always an item, so the month chart's jumps can count on the order of the list.
+                    if (history.summary.total >= YearReviewRules.MIN_FINISHED) {
+                        ReviewCard(
+                            year = history.year,
+                            onOpen = { onOpenReview(history.year) },
+                            modifier = Modifier.padding(top = spacing.sm).entrance(1)
+                        )
+                    }
                 }
                 item(key = "tiles-${history.year}", contentType = "tiles") {
                     StatTiles(history.stats, history.year, Modifier.padding(top = spacing.sm).entrance(1))
@@ -222,7 +242,37 @@ fun HistoryScreen(
     }
 }
 
-/** The list position of [month]'s heading: the four cards come first, then each month's heading and rows. */
+/** The way into the year in review. */
+@Composable
+private fun ReviewCard(year: Int, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier
+            .fillMaxWidth()
+            .springyClickable(pressedScale = 0.97f, onClick = onOpen)
+            .clip(HammockTheme.tokens.cardShape)
+            .background(scheme.primaryContainer)
+            .padding(HammockTheme.spacing.card)
+            .testTag(HistoryTestTags.REVIEW)
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                stringResource(R.string.review_entry, year),
+                style = MaterialTheme.typography.titleMedium,
+                color = scheme.onPrimaryContainer
+            )
+            Text(
+                stringResource(R.string.review_entry_body),
+                style = MaterialTheme.typography.bodyMedium,
+                color = scheme.onPrimaryContainer
+            )
+        }
+        Icon(painterResource(R.drawable.ic_chevron_right), null, tint = scheme.onPrimaryContainer)
+    }
+}
+
+/** The list position of [month]'s heading: the five cards come first, then each month's heading and rows. */
 private fun monthHeadingIndex(history: History, month: Month): Int? {
     var index = LEADING_ITEMS
     history.months.forEach {
@@ -457,8 +507,8 @@ private fun monthName(date: LocalDate): String {
 private val TILE_CORNER = 16.dp
 private val SWIPE_THRESHOLD = 72.dp
 
-/** Year card, stat tiles, month chart and highlights sit above the months. */
-private const val LEADING_ITEMS = 4
+/** Year card, year in review, stat tiles, month chart and highlights sit above the months. */
+private const val LEADING_ITEMS = 5
 private val TILE_ICON = 20.dp
 
 @PreviewLightDark

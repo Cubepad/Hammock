@@ -19,6 +19,19 @@ object Fixtures {
      "status":"Released","budget":63000000}
     """
 
+    const val TMDB_MOVIE_EXTRAS = """
+    {"id":603,"title":"The Matrix","vote_average":8.267,"vote_count":29524,
+     "recommendations":{"page":1,"results":[
+       {"id":604,"media_type":"movie","title":"The Matrix Reloaded","release_date":"2003-05-15",
+        "poster_path":"/r.jpg","vote_average":7.1,"vote_count":11000},
+       {"id":7,"media_type":"movie","title":"Barely Seen","vote_average":10.0,"vote_count":1}]}}
+    """
+
+    const val IGDB_SIMILAR = """
+    [{"id":1026,"similar_games":[
+       {"id":7346,"name":"Okami","cover":{"id":5,"image_id":"co1"},"first_release_date":1145491200}]}]
+    """
+
     const val TMDB_TV = """
     {"id":95396,"name":"Severance","first_air_date":"2022-02-17","poster_path":"/s.jpg","overview":"Work.",
      "episode_run_time":[],"genres":[{"id":18,"name":"Drama"}],"networks":[{"id":2552,"name":"Apple TV+"}],

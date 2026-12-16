@@ -43,7 +43,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.withResumed
 import app.hammock.R
 import app.hammock.domain.model.MediaMetadata
 import app.hammock.domain.model.MediaType
@@ -59,16 +61,25 @@ import app.hammock.ui.search.SourceNotice
 import app.hammock.ui.theme.HammockTheme
 
 @Composable
-fun TitleRoute(onBack: () -> Unit, onSaved: (Long) -> Unit, viewModel: TitleViewModel = hiltViewModel()) {
+fun TitleRoute(
+    onBack: () -> Unit,
+    onSaved: (Long) -> Unit,
+    extras: TitleExtrasUi = TitleExtrasUi(),
+    viewModel: TitleViewModel = hiltViewModel()
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    // Once it's saved, the full item page takes over.
-    LaunchedEffect(state.libraryId) { state.libraryId?.let(onSaved) }
+    // Once it's saved, the full item page takes over. It can also be saved from another page's
+    // "More like this" while this one waits underneath, so this waits until it's really in front:
+    // a back gesture that is only peeking at this page must not navigate.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(state.libraryId) { state.libraryId?.let { id -> lifecycle.withResumed { onSaved(id) } } }
     TitleScreen(
         state = state,
         onBack = onBack,
         onAdd = viewModel::add,
         onChooseLists = viewModel::openListPicker,
-        onRetry = viewModel::load
+        onRetry = viewModel::load,
+        extras = extras
     )
     state.listPicker?.let { picker ->
         ListPickerSheet(
@@ -92,7 +103,8 @@ fun TitleScreen(
     onAdd: (Status) -> Unit,
     onChooseLists: () -> Unit,
     onRetry: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    extras: TitleExtrasUi = TitleExtrasUi()
 ) {
     val meta = state.metadata
     val spacing = HammockTheme.spacing
@@ -114,9 +126,15 @@ fun TitleScreen(
                 verticalArrangement = Arrangement.spacedBy(spacing.xl),
                 modifier = Modifier.fillMaxSize()
             ) {
-                item(key = "hero") { Hero(meta.heroInfo(), listState, tracker) }
+                item(key = "hero") {
+                    val score = meta.score ?: extras.state.score
+                    Hero(meta.copy(score = score).heroInfo(), listState, tracker)
+                }
                 item(key = "save") { SaveCard(state, onAdd, onChooseLists, cards.entrance(1)) }
                 item(key = "about") { About(state, onRetry, cards.entrance(2)) }
+                if (extras.state.similar.isNotEmpty()) {
+                    item(key = "similar") { MoreLikeThis(extras, index = 3) }
+                }
             }
             DetailTopBar(
                 title = meta.title,

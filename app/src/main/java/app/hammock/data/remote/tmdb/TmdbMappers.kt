@@ -7,6 +7,7 @@ import app.hammock.domain.model.MediaMetadata
 import app.hammock.domain.model.MediaType
 import app.hammock.domain.model.SeasonInfo
 import app.hammock.domain.model.Source
+import app.hammock.domain.model.TitleExtras
 import app.hammock.domain.rules.AiredEpisode
 import kotlin.math.roundToInt
 
@@ -27,9 +28,15 @@ fun TmdbMultiResultDto.toMetadata(): MediaMetadata? {
         year = date?.year,
         imageRef = posterPath.nullIfBlank(),
         overview = overview.nullIfBlank(),
-        releaseDate = date
+        releaseDate = date,
+        score = score(voteAverage, voteCount)
     )
 }
+
+/** The audience score, once enough people have voted for an average to mean something. */
+internal fun score(average: Double?, votes: Int): Double? = average?.takeIf { it > 0 && votes >= MIN_VOTES }
+
+private const val MIN_VOTES = 10
 
 fun TmdbMovieDto.toMetadata(): MediaMetadata {
     val date = parseIsoDate(releaseDate)
@@ -44,7 +51,8 @@ fun TmdbMovieDto.toMetadata(): MediaMetadata {
         overview = overview.nullIfBlank(),
         genres = genres.mapNotNull { it.name.nullIfBlank() },
         runtimeMinutes = runtime?.takeIf { it > 0 },
-        releaseDate = date
+        releaseDate = date,
+        score = score(voteAverage, voteCount)
     )
 }
 
@@ -74,7 +82,8 @@ fun TmdbTvDto.toDetails(): TvShowDetails {
         genres = genres.mapNotNull { it.name.nullIfBlank() },
         runtimeMinutes = runtime,
         totalUnits = numberOfEpisodes?.takeIf { it > 0 },
-        releaseDate = date
+        releaseDate = date,
+        score = score(voteAverage, voteCount)
     )
     return TvShowDetails(
         metadata = metadata,
@@ -88,6 +97,12 @@ fun TmdbTvDto.toDetails(): TvShowDetails {
         }
     )
 }
+
+fun TmdbMovieDto.toExtras() = TitleExtras(score(voteAverage, voteCount), recommendations.toTitles())
+
+fun TmdbTvDto.toExtras() = TitleExtras(score(voteAverage, voteCount), recommendations.toTitles())
+
+private fun TmdbPageDto<TmdbMultiResultDto>?.toTitles() = this?.results.orEmpty().mapNotNull { it.toMetadata() }
 
 fun TmdbSeasonDto.toEpisodes(): List<EpisodeMetadata> = episodes.map {
     EpisodeMetadata(

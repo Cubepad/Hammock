@@ -20,7 +20,9 @@ data class TmdbMultiResultDto(
     @SerialName("release_date") val releaseDate: String? = null,
     @SerialName("first_air_date") val firstAirDate: String? = null,
     @SerialName("poster_path") val posterPath: String? = null,
-    val overview: String? = null
+    val overview: String? = null,
+    @SerialName("vote_average") val voteAverage: Double? = null,
+    @SerialName("vote_count") val voteCount: Int = 0
 )
 
 @Serializable
@@ -36,7 +38,11 @@ data class TmdbMovieDto(
     val runtime: Int? = null,
     val genres: List<TmdbNamedDto> = emptyList(),
     @SerialName("production_companies") val productionCompanies: List<TmdbNamedDto> = emptyList(),
-    val status: String? = null
+    val status: String? = null,
+    @SerialName("vote_average") val voteAverage: Double? = null,
+    @SerialName("vote_count") val voteCount: Int = 0,
+    /** Only when asked for with append_to_response. */
+    val recommendations: TmdbPageDto<TmdbMultiResultDto>? = null
 )
 
 @Serializable
@@ -69,7 +75,11 @@ data class TmdbTvDto(
     val seasons: List<TmdbSeasonSummaryDto> = emptyList(),
     @SerialName("last_episode_to_air") val lastEpisodeToAir: TmdbEpisodeRefDto? = null,
     @SerialName("next_episode_to_air") val nextEpisodeToAir: TmdbEpisodeRefDto? = null,
-    val status: String? = null
+    val status: String? = null,
+    @SerialName("vote_average") val voteAverage: Double? = null,
+    @SerialName("vote_count") val voteCount: Int = 0,
+    /** Only when asked for with append_to_response. */
+    val recommendations: TmdbPageDto<TmdbMultiResultDto>? = null
 )
 
 @Serializable

@@ -23,6 +23,13 @@ interface TmdbApi {
     @GET("tv/{id}")
     suspend fun tv(@Path("id") id: Long): TmdbTvDto
 
+    /** A movie with TMDB's recommendations for it, in one call. */
+    @GET("movie/{id}?append_to_response=recommendations")
+    suspend fun movieWithRecommendations(@Path("id") id: Long): TmdbMovieDto
+
+    @GET("tv/{id}?append_to_response=recommendations")
+    suspend fun tvWithRecommendations(@Path("id") id: Long): TmdbTvDto
+
     @GET("tv/{id}/season/{season}")
     suspend fun season(@Path("id") id: Long, @Path("season") season: Int): TmdbSeasonDto
 

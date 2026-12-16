@@ -285,6 +285,10 @@
     <string name="detail_refresh">Refresh details</string>
     <string name="detail_remove">Remove from library</string>
     <string name="detail_poster_of">Poster of %1$s</string>
+    <!-- The audience score on TMDB, such as "8.3/10 on TMDB". -->
+    <string name="detail_score">%1$s/10 on TMDB</string>
+    <string name="detail_score_description">Rated %1$s out of 10 on TMDB</string>
+    <string name="detail_more_like_this">More like this</string>
     <string name="detail_runtime_hm">%1$d h %2$d min</string>
     <string name="detail_runtime_m">%1$d min</string>
     <plurals name="detail_episodes">
@@ -437,6 +441,58 @@
         <item quantity="one">%d title</item>
         <item quantity="other">%d titles</item>
     </plurals>
+
+    <!-- Year in review -->
+    <string name="review_entry">Your %1$d in review</string>
+    <string name="review_entry_body">A short look back, with a card to share</string>
+    <string name="review_title">Your %1$d</string>
+    <string name="review_title_so_far">Your %1$d so far</string>
+    <string name="review_opening_body">A look back at what you watched, read and played.</string>
+    <string name="review_next">Next</string>
+    <string name="review_share">Share your card</string>
+    <string name="review_share_failed">Couldn\'t make the picture. Free up some space and try again.</string>
+    <string name="review_close">Close</string>
+    <string name="review_page_of">Page %1$d of %2$d</string>
+    <string name="review_busiest">%1$s was your busiest month</string>
+    <plurals name="review_busiest_count">
+        <item quantity="one">You finished %1$d title</item>
+        <item quantity="other">You finished %1$d titles</item>
+    </plurals>
+    <plurals name="review_hours">
+        <item quantity="one">hour of movies and shows</item>
+        <item quantity="other">hours of movies and shows</item>
+    </plurals>
+    <plurals name="review_hours_days">
+        <item quantity="one">About %1$d whole day</item>
+        <item quantity="other">About %1$d whole days</item>
+    </plurals>
+    <plurals name="review_pages">
+        <item quantity="one">page read</item>
+        <item quantity="other">pages read</item>
+    </plurals>
+    <plurals name="review_favourites">
+        <item quantity="one">You loved this one most</item>
+        <item quantity="other">You loved these most</item>
+    </plurals>
+    <plurals name="review_genre">
+        <item quantity="one">Your top genre, with %1$d title</item>
+        <item quantity="other">Your top genre, with %1$d titles</item>
+    </plurals>
+    <plurals name="review_creator">
+        <item quantity="one">You came back for %1$d title</item>
+        <item quantity="other">You came back for %1$d titles</item>
+    </plurals>
+    <string name="review_streak">in a row with something finished</string>
+    <string name="review_card_title">My %1$d</string>
+    <plurals name="review_card_total">
+        <item quantity="one">%1$d title finished</item>
+        <item quantity="other">%1$d titles finished</item>
+    </plurals>
+    <string name="review_card_credit">Posters: %1$s</string>
+    <string name="review_card_description">Card to share: %1$s, %2$s</string>
+    <string name="review_empty_title">Not much to look back on yet</string>
+    <string name="review_empty_body">Finish a few more titles this year and your review will be here.</string>
+
     <string name="history_empty_title">Nothing finished yet</string>
     <string name="history_empty_body">When you finish a movie, show, game or book, it lands here with the date, month by month.</string>
 

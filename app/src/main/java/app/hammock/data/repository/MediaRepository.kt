@@ -21,6 +21,7 @@ import app.hammock.domain.model.MediaMetadata
 import app.hammock.domain.model.MediaType
 import app.hammock.domain.model.Source
 import app.hammock.domain.model.Status
+import app.hammock.domain.model.TitleExtras
 import app.hammock.domain.rules.ProgressRules
 import app.hammock.domain.rules.StatusDates
 import java.time.Clock
@@ -133,6 +134,36 @@ class MediaRepository @Inject constructor(
         }.map { items -> items.filter { it.type == type }.distinctBy { it.key } }
         if (result is NetworkResult.Success) {
             synchronized(popularCache) { popularCache[type] = PopularEntry(result.data, now) }
+        }
+        return result
+    }
+
+    private data class ExtrasEntry(val extras: TitleExtras, val fetchedAt: Instant)
+
+    private val extrasCache = object : LinkedHashMap<Pair<MediaType, MediaKey>, ExtrasEntry>(32, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Pair<MediaType, MediaKey>, ExtrasEntry>) =
+            size > EXTRAS_CACHE_SIZE
+    }
+
+    /**
+     * The audience score and similar titles for an item page: TMDB for movies and shows, IGDB for
+     * games (similar titles only). Open Library has neither, so books get nothing and no call is
+     * made. One call per title, kept for the session like [popular]; never saved.
+     */
+    suspend fun extras(type: MediaType, key: MediaKey): NetworkResult<TitleExtras> {
+        if (type == MediaType.BOOK) return NetworkResult.Success(TitleExtras())
+        val now = clock.instant()
+        // TMDB numbers movies and shows separately, so the id alone isn't enough.
+        val cacheKey = type to key
+        synchronized(extrasCache) { extrasCache[cacheKey] }
+            ?.takeIf { it.fetchedAt.plus(POPULAR_TTL).isAfter(now) }
+            ?.let { return NetworkResult.Success(it.extras) }
+        val result = when (type) {
+            MediaType.GAME -> igdb.similar(key.externalId).map { TitleExtras(similar = it) }
+            else -> tmdb.extras(key.externalId, tv = type == MediaType.TV)
+        }.map { extras -> extras.copy(similar = extras.similar.filter { it.key != key }.distinctBy { it.key }) }
+        if (result is NetworkResult.Success) {
+            synchronized(extrasCache) { extrasCache[cacheKey] = ExtrasEntry(result.data, now) }
         }
         return result
     }
@@ -309,6 +340,7 @@ class MediaRepository @Inject constructor(
         /** Popular lists are fetched again after this long. */
         val POPULAR_TTL: Duration = Duration.ofHours(6)
         private const val SEARCH_CACHE_SIZE = 100
+        private const val EXTRAS_CACHE_SIZE = 50
     }
 }
 
@@ -322,5 +354,6 @@ internal fun MediaMetadata.mergedWith(details: MediaMetadata) = copy(
     genres = details.genres.ifEmpty { genres },
     runtimeMinutes = details.runtimeMinutes ?: runtimeMinutes,
     totalUnits = details.totalUnits ?: totalUnits,
-    releaseDate = details.releaseDate ?: releaseDate
+    releaseDate = details.releaseDate ?: releaseDate,
+    score = details.score ?: score
 )

@@ -9,6 +9,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -118,6 +119,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -161,6 +163,7 @@ import app.hammock.ui.components.groupedShape
 import app.hammock.ui.components.keepsakeStamp
 import app.hammock.ui.components.nameRes
 import app.hammock.ui.components.releaseLabel
+import app.hammock.ui.components.scoreText
 import app.hammock.ui.motion.entrance
 import app.hammock.ui.motion.hammockSpring
 import app.hammock.ui.motion.reduceMotion
@@ -221,12 +224,16 @@ private class ViewModelActions(private val vm: ItemDetailViewModel) : ItemDetail
 }
 
 @Composable
-fun ItemDetailRoute(onBack: () -> Unit, viewModel: ItemDetailViewModel = hiltViewModel()) {
+fun ItemDetailRoute(
+    onBack: () -> Unit,
+    extras: TitleExtrasUi = TitleExtrasUi(),
+    viewModel: ItemDetailViewModel = hiltViewModel()
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val actions = remember(viewModel) { ViewModelActions(viewModel) }
     LaunchedEffect(viewModel) { viewModel.eventFlow.collect { if (it == DetailEvent.Removed) onBack() } }
     LaunchedEffect(state.gone) { if (state.gone) onBack() }
-    ItemDetailScreen(state, actions, viewModel.note, viewModel.milestoneNote, onBack)
+    ItemDetailScreen(state, actions, viewModel.note, viewModel.milestoneNote, onBack, extras = extras)
     state.listPicker?.let { picker ->
         ListPickerSheet(
             state = picker,
@@ -252,7 +259,8 @@ fun ItemDetailScreen(
     note: TextFieldState,
     milestoneNote: TextFieldState,
     onBack: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    extras: TitleExtrasUi = TitleExtrasUi()
 ) {
     val item = state.item
     val scheme = rememberPosterColorScheme(item?.source ?: Source.TMDB, item?.imageRef)
@@ -268,7 +276,7 @@ fun ItemDetailScreen(
             if (item == null) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { LoadingIndicator() }
             } else {
-                DetailContent(state, item, actions, note, milestoneNote, listState, tracker, finish)
+                DetailContent(state, item, actions, note, milestoneNote, listState, tracker, finish, extras)
             }
             DetailTopBar(
                 title = item?.title,
@@ -464,7 +472,8 @@ private fun DetailContent(
     milestoneNote: TextFieldState,
     listState: LazyListState,
     tracker: HeroTitleTracker,
-    finish: FinishMoment
+    finish: FinishMoment,
+    extras: TitleExtrasUi
 ) {
     val spacing = HammockTheme.spacing
     val edge = Modifier.padding(horizontal = spacing.screenEdge)
@@ -476,7 +485,7 @@ private fun DetailContent(
         verticalArrangement = Arrangement.spacedBy(spacing.xl),
         modifier = Modifier.fillMaxSize()
     ) {
-        item(key = "hero") { Hero(item.heroInfo(), listState, tracker, finish) }
+        item(key = "hero") { Hero(item.heroInfo(extras.state.score), listState, tracker, finish) }
         item(key = "actions") { DetailActions(state, item, actions, edge.entrance(1)) }
         if (!item.overview.isNullOrBlank()) {
             item(key = "about") { Overview(item.overview, item.source, edge.entrance(2)) }
@@ -498,6 +507,9 @@ private fun DetailContent(
             item(key = "rating") { RatingCard(item.rating, actions::rate, edge.entrance(4)) }
         }
         item(key = "yours") { YourRows(state, note, actions::editLists, edge.entrance(5)) }
+        if (extras.state.similar.isNotEmpty()) {
+            item(key = "similar") { MoreLikeThis(extras, index = 6) }
+        }
     }
 }
 
@@ -515,19 +527,22 @@ internal data class HeroInfo(
     /** Null for a title that isn't saved. */
     val status: Status? = null,
     val finishedAt: Instant? = null,
-    val releaseDate: LocalDate? = null
+    val releaseDate: LocalDate? = null,
+    /** The audience score on TMDB, out of 10. */
+    val score: Double? = null
 )
 
-internal fun MediaItem.heroInfo() =
+internal fun MediaItem.heroInfo(score: Double? = null) =
     HeroInfo(
         source, imageRef, type, title, subtitle, year, runtimeMinutes, totalUnits, genres, status, finishedAt,
-        releaseDate
+        releaseDate, score
     )
 
 internal fun MediaMetadata.heroInfo() =
     HeroInfo(
         source, imageRef, type, title, subtitle, year, runtimeMinutes, totalUnits, genres,
-        releaseDate = releaseDate
+        releaseDate = releaseDate,
+        score = score
     )
 
 /**
@@ -716,7 +731,7 @@ internal fun Hero(
             val release = releaseLabel(item.releaseDate, full = true)
             val facts = listOfNotNull(item.year?.toString().takeIf { release == null }, lengthLabel(item)) +
                 item.genres.take(HERO_GENRES)
-            if (facts.isNotEmpty() || release != null) {
+            if (facts.isNotEmpty() || release != null || item.score != null) {
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(spacing.sm, Alignment.CenterHorizontally),
                     verticalArrangement = Arrangement.spacedBy(spacing.sm),
@@ -730,12 +745,31 @@ internal fun Hero(
                             content = MaterialTheme.colorScheme.onPrimaryContainer
                         )
                     }
+                    // The score comes from the network after the page opens, so it slips in.
+                    AnimatedVisibility(
+                        visible = item.score != null,
+                        enter = fadeIn() + expandHorizontally(hammockSpring())
+                    ) {
+                        item.score?.let { ScorePill(it) }
+                    }
                     facts.forEach { fact -> Pill(fact) }
                 }
             }
             Spacer(Modifier.height(spacing.lg))
         }
     }
+}
+
+/** The audience score, named as TMDB's and out of 10, so it never reads as your own star rating. */
+@Composable
+private fun ScorePill(score: Double) {
+    val text = scoreText(score)
+    val spoken = stringResource(R.string.detail_score_description, text)
+    Pill(
+        stringResource(R.string.detail_score, text),
+        icon = R.drawable.ic_star_filled,
+        modifier = Modifier.clearAndSetSemantics { contentDescription = spoken }
+    )
 }
 
 @Composable

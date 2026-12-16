@@ -79,6 +79,22 @@ class ApiClientsTest {
     }
 
     @Test
+    fun tmdbExtrasBringTheScoreAndRecommendationsInOneCall() = runTest {
+        server.enqueue(ok(Fixtures.TMDB_MOVIE_EXTRAS))
+        val extras = (tmdb().extras("603", tv = false) as NetworkResult.Success).data
+        assertEquals(8.267, requireNotNull(extras.score), 0.0)
+        assertEquals(listOf("The Matrix Reloaded", "Barely Seen"), extras.similar.map { it.title })
+        // One vote isn't a rating.
+        assertEquals(listOf(7.1, null), extras.similar.map { it.score })
+        val url = server.takeRequest().url
+        assertEquals("/3/movie/603", url.encodedPath)
+        assertEquals("recommendations", url.queryParameter("append_to_response"))
+        server.enqueue(ok(Fixtures.TMDB_TV))
+        assertTrue(tmdb().extras("95396", tv = true) is NetworkResult.Success)
+        assertEquals("/3/tv/95396", server.takeRequest().url.encodedPath)
+    }
+
+    @Test
     fun tmdbSeasonPath() = runTest {
         server.enqueue(ok(Fixtures.TMDB_SEASON))
         val result = tmdb().season("95396", 1)
@@ -205,6 +221,19 @@ class ApiClientsTest {
         assertTrue(body, body.contains("first_release_date < $now"))
         assertTrue(body, body.contains("sort hypes desc"))
         assertTrue(body, body.contains("version_parent = null"))
+    }
+
+    @Test
+    fun igdbSimilarReadsTheNestedGames() = runTest {
+        server.enqueue(ok(tokenJson))
+        server.enqueue(ok(Fixtures.IGDB_SIMILAR))
+        val games = (igdb().similar("1026") as NetworkResult.Success).data
+        assertEquals(listOf("Okami"), games.map { it.title })
+        assertEquals("co1", games.single().imageRef)
+        server.takeRequest()
+        val body = requireNotNull(server.takeRequest().body).utf8()
+        assertTrue(body, body.startsWith("fields similar_games.name,similar_games.cover.image_id"))
+        assertTrue(body, body.contains("similar_games.involved_companies.developer; where id = 1026;"))
     }
 
     @Test

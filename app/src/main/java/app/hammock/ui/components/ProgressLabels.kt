@@ -195,3 +195,7 @@ fun releaseLabel(releaseDate: LocalDate?, full: Boolean = false): String? {
         }
     }
 }
+
+/** An audience score to one decimal, in the reader's own number format: "8.3" or "8,3". */
+@Composable
+fun scoreText(score: Double): String = String.format(LocalConfiguration.current.locales[0], "%.1f", score)
