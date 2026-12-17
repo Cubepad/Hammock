@@ -102,7 +102,6 @@ app/src/main/java/app/hammock/
 docs/
   images/      The pictures in this README
   milestones/  Build reports for each milestone and polish round
-  screenshots/ Screenshots from each milestone
 ```
 
 ## Tech
