@@ -4,116 +4,122 @@ Keep track of the movies, TV shows, games and books you want to get to in your d
 
 ![Three phones showing Hammock: a movie's page, the home screen, and the games shelf](docs/images/hammock-hero.png)
 
-Hammock is a native Android app built with Kotlin, Jetpack Compose and Material 3 Expressive. It runs entirely on your phone: there's no server, no account and no sync. Your library lives in a local database, and the app talks directly to three public data sources to find titles.
+Save something when you hear about it, pick up where you left off, and look back on what you finished. Hammock is an Android app that keeps your library on your phone, with no account to create.
 
-## What it does
+## What you can do
 
 **Keep track**
 
-- **Home** shows what you're in the middle of, with one tap to log the next episode, pages read or hours played. It also has **Tonight**, which picks something that fits the time you have, your lists, and what's popular this week.
-- **Shelves** for movies, TV, games and books, each split into what you're on now, what's up next and what you've finished. Titles you want that aren't out yet show a countdown ("Out in 3 days", "Out Mar 11").
-- **Item pages** show the poster, details, status, progress (episodes, pages or hours), a rating and a note. TV shows have a full episode list, by season.
-- **Lists** are your own collections, across all four media types.
-- **The Now widget** puts what you're in the middle of on your home screen, with a button to log the next episode, pages or progress without opening the app.
+- **Pick up where you left off.** Home shows what you're in the middle of, with one tap to log the next episode, pages read or hours played.
+- **Decide what's next.** Tonight picks something from your library that fits the time you have.
+- **Keep everything on its shelf.** Movies, TV, games and books are each split into what you're on now, what's up next and what you've finished.
+- **Add your own details.** Rate anything, write a note, and tick off TV episodes season by season.
+- **Make lists** that mix movies, shows, games and books.
+- **Use the widget** to log progress from your home screen without opening the app.
 
 **Find something new**
 
-- **More like this** suggests similar titles at the end of movie, show and game pages, with one tap to save.
-- **Studio pages**: tap the studio or network on a movie or show to see everything else they've made.
-- **TMDB scores** on movies and shows.
+- See what's popular this week.
+- Get similar titles at the end of movie, show and game pages, and save them with one tap.
+- Tap a studio or network to see what else they've made.
+- Check TMDB scores on movies and shows.
 
 **Look ahead, and back**
 
-- **Coming up** is a release calendar. It shows titles you want that aren't out yet and new episodes of shows you follow, with posters on their release days.
-- **Release alerts** (optional, off by default) send a weekly notification for followed movies and games that come out, and for shows that get new episodes.
-- **History** lists what you finished, a year at a time, with that year's stats: pages read, episodes, average rating, your best weekly streak, a month-by-month chart and highlights.
+- **Coming up** is a calendar of titles you want that aren't out yet and new episodes of shows you follow.
+- **Release alerts** send you a weekly notification about new releases and episodes. They're off until you turn them on.
+- **History** shows what you finished each year, with stats like pages read, episodes watched and your best weekly streak.
 - **Year in review** turns your year into a few pages to swipe through, ending with a card you can share.
 
 ![Three phones showing Hammock: the release calendar, the start of the year in review with posters in a hammock, and the History stats](docs/images/hammock-features.png)
 
 **Make it yours**
 
-- Light and dark themes, or follow the system. Movie, show, game and book pages take their colours from the poster.
-- **Export and import** keep a backup of your library as a file.
+- Choose light or dark, or follow your phone's setting.
+- Movie, show, game and book pages take their colours from the poster.
 
 ![Three phones showing Hammock in the dark theme: a show's page, the home screen, and the games shelf](docs/images/hammock-dark.png)
 
-## Data sources
+## Your data
+
+- **Your library stays on your phone.** Hammock has no account and no server of its own. If Android backup is turned on, your phone may also save a copy to your Google account.
+- **It goes online to look things up.** Searches, details and pictures come from TMDB, IGDB and Open Library. Your ratings and notes aren't sent to them.
+- **You can keep your own copy.** Export your library to a file in Settings, and import it again later or on another phone. Importing replaces everything in Hammock at the time, and can't be undone.
+
+## Installing
+
+Hammock needs Android 13 or later. There's no ready-made download yet, so for now you install it from the source code with your own free API keys. These let the app search for titles.
+
+### 1. Get the project
+
+Install [Android Studio](https://developer.android.com/studio), choose **Clone Repository** and enter `https://github.com/Cubepad/Hammock.git`.
+
+### 2. Get your keys
+
+| For | Where to get it |
+| --- | --- |
+| Movies and TV | Create a free [TMDB](https://www.themoviedb.org/) account, then go to [Settings > API](https://www.themoviedb.org/settings/api) and request a key. Copy the **API Read Access Token** (the long one), not the short API key. |
+| Games | Register an application in the [Twitch developer console](https://dev.twitch.tv/console/apps), with `http://localhost` as the OAuth redirect URL and "Confidential" as the client type. Copy the Client ID and create a Client Secret. |
+| Books | No key needed. |
+
+You can skip a key if you don't need it. Search for that type just won't work until you add one.
+
+### 3. Add your keys
+
+Open the file called `local.properties` in the project's main folder. Android Studio creates it for you. Add these lines with your own values:
+
+```properties
+tmdb.readAccessToken=YOUR_TMDB_READ_ACCESS_TOKEN
+igdb.clientId=YOUR_TWITCH_CLIENT_ID
+igdb.clientSecret=YOUR_TWITCH_CLIENT_SECRET
+```
+
+Open Library also asks apps for a contact email. To include yours with book searches, add `openLibrary.contactEmail=you@example.com`. It's optional.
+
+### 4. Run it
+
+Connect your phone with USB debugging turned on, then press **Run**.
+
+## Where the information comes from
 
 | Media | Source |
 | --- | --- |
 | Movies and TV | [TMDB](https://www.themoviedb.org/) |
-| Games | [IGDB](https://www.igdb.com/) (through a Twitch developer app) |
+| Games | [IGDB](https://www.igdb.com/) |
 | Books | [Open Library](https://openlibrary.org/) |
 
 This product uses the TMDB API but is not endorsed or certified by TMDB.
 
-Hammock stores IDs and image paths, never the images or full URLs. Your data is sent nowhere except these three APIs.
+## For developers
 
-## Getting started
+Hammock is built with Kotlin, Jetpack Compose, Material 3 Expressive, Hilt, Room, DataStore, Retrofit with kotlinx.serialization, Coil 3, WorkManager and Glance. It needs the `android-37.1` SDK platform.
 
-### Requirements
-
-- Android Studio with the Android SDK, including platform `android-37.1` (Compose 1.13 needs compile SDK 37.1).
-- Gradle runs on the JDK toolchain set in `gradle/gradle-daemon-jvm.properties`. Android Studio's bundled JBR works.
-- A device or emulator running Android 13 (API 33) or later.
-
-### API keys
-
-At build time, keys are read from `local.properties` into `BuildConfig`. That file is git-ignored, so start from the template:
-
-```powershell
-Copy-Item local.properties.example local.properties
-```
-
-| Key | Where to get it |
-| --- | --- |
-| `tmdb.readAccessToken` | Create a free TMDB account, then go to Settings > API and request a key. Copy the **API Read Access Token** (the long v4 token), not the short v3 key. |
-| `igdb.clientId`, `igdb.clientSecret` | At <https://dev.twitch.tv/console/apps>, register an application (OAuth redirect `http://localhost`, client type "Confidential"). Copy the Client ID and generate a Client Secret. |
-| `openLibrary.contactEmail` | Optional. Open Library asks for a contact address in the User-Agent. |
-
-> Anything compiled into an APK can be extracted from it. That's fine for a personal build, but don't publish an APK built with your own keys.
-
-### Build and run
-
-```powershell
-.\gradlew :app:installDebug
-```
-
-### Checks
-
-Lint and unit tests:
-
-```powershell
-.\gradlew :app:ktlintCheck :app:testDebugUnitTest
-```
-
-`.\gradlew :app:ktlintFormat` fixes most style problems automatically.
-
-## Project layout
+Install it on a connected device from the command line:
 
 ```
-app/src/main/java/app/hammock/
-  data/        Room database, DataStore, the three API clients, repositories, release alerts
-  di/          Hilt modules
-  domain/      Models and pure rules (progress, release countdowns, Tonight)
-  ui/          Compose screens, one package per screen, shared components, theme
-  ui/widget/   Glance home screen widget
-docs/
-  images/      The pictures in this README
-  milestones/  Build reports for each milestone and polish round
+./gradlew :app:installDebug
 ```
 
-## Tech
+Run lint and the unit tests:
 
-Kotlin, Jetpack Compose, Material 3 Expressive, Hilt, Room, DataStore, Retrofit with kotlinx.serialization, Coil 3, WorkManager and Glance.
+```
+./gradlew :app:ktlintCheck :app:testDebugUnitTest
+```
 
-## Credits
+`./gradlew :app:ktlintFormat` fixes most style problems automatically.
+
+The code is in `app/src/main/java/app/hammock/`:
+
+```
+data/        Database, preferences, the three API clients, repositories, release alerts
+di/          Hilt modules
+domain/      Models and rules (progress, release countdowns, Tonight)
+ui/          Compose screens, one package per screen, shared components, theme
+ui/widget/   Home screen widget
+```
+
+## Credits and licence
 
 - The posters and covers in the pictures above belong to their owners and come from TMDB, IGDB and Open Library. The library shown is a sample.
-- Fonts: [Figtree](https://fonts.google.com/specimen/Figtree) and [DM Sans](https://fonts.google.com/specimen/DM+Sans), both under the SIL Open Font License 1.1.
-- Every library and font licence is in `app/src/main/res/raw`, and the app shows them under Settings > Open-source licences.
-
-## Licence
-
-Not chosen yet. Until a licence is added, all rights are reserved.
+- Hammock uses the fonts [Figtree](https://fonts.google.com/specimen/Figtree) and [DM Sans](https://fonts.google.com/specimen/DM+Sans), both under the SIL Open Font License 1.1. The app lists every library and font licence under Settings > Open-source licences.
+- Hammock doesn't have an open-source licence. All rights are reserved.
