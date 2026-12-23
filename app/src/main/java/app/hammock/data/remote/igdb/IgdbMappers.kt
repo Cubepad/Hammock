@@ -2,6 +2,7 @@ package app.hammock.data.remote.igdb
 
 import app.hammock.data.remote.epochSecondsToDate
 import app.hammock.data.remote.nullIfBlank
+import app.hammock.domain.model.GamePlatform
 import app.hammock.domain.model.MediaMetadata
 import app.hammock.domain.model.MediaType
 import app.hammock.domain.model.Source
@@ -21,9 +22,22 @@ fun IgdbGameDto.toMetadata(): MediaMetadata? {
         imageRef = cover?.imageId.nullIfBlank(),
         overview = summary.nullIfBlank(),
         genres = genres.mapNotNull { it.name.nullIfBlank() },
-        releaseDate = date
+        releaseDate = date,
+        platforms = GamePlatform.entries.filterTo(mutableSetOf()) { p -> p.igdbIds.any { it in platforms } }
     )
 }
+
+/** IGDB's platform ids. Xbox and mobile each cover two that people think of as one. */
+val GamePlatform.igdbIds: List<Long>
+    get() = when (this) {
+        GamePlatform.PC -> listOf(6)
+        GamePlatform.PS5 -> listOf(167)
+        GamePlatform.XBOX -> listOf(169, 49)
+        GamePlatform.SWITCH_2 -> listOf(508)
+        GamePlatform.SWITCH -> listOf(130)
+        GamePlatform.PS4 -> listOf(48)
+        GamePlatform.MOBILE -> listOf(39, 34)
+    }
 
 /**
  * How long the game takes with some extras, or the story alone when that's all there is. Games

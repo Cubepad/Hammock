@@ -13,6 +13,7 @@ import app.hammock.data.repository.ListRepository
 import app.hammock.data.repository.MediaRepository
 import app.hammock.data.repository.RecentSearchStore
 import app.hammock.data.repository.SearchResults
+import app.hammock.domain.model.GamePlatform
 import app.hammock.domain.model.MediaKey
 import app.hammock.domain.model.MediaMetadata
 import app.hammock.domain.model.MediaType
@@ -78,6 +79,7 @@ class SearchViewModel @Inject constructor(
     /** Items being saved right now, so any screen can show a spinner on its add button. */
     val addingKeys: StateFlow<Set<MediaKey>> get() = adding
     private val picker = MutableStateFlow<ListPickerState?>(null)
+    private val platforms = MutableStateFlow<Set<GamePlatform>>(emptySet())
     private var lastResults: SearchResults? = null
 
     /** Set when another app shared the title being looked for, to put its best match first. */
@@ -89,8 +91,8 @@ class SearchViewModel @Inject constructor(
         // Wait for a pause in typing; clearing the field takes effect at once.
         .debounce { if (it.length < MIN_QUERY_LENGTH) 0L else DEBOUNCE_MS }
 
-    private val run: Flow<SearchRun> = combine(normalizedQuery, retry) { q, _ -> q }
-        .flatMapLatest { q ->
+    private val run: Flow<SearchRun> = combine(normalizedQuery, platforms, retry) { q, on, _ -> q to on }
+        .flatMapLatest { (q, on) ->
             // flatMapLatest cancels the previous search (and its HTTP calls) when input changes.
             if (q.length < MIN_QUERY_LENGTH) {
                 lastResults = null
@@ -98,7 +100,7 @@ class SearchViewModel @Inject constructor(
             } else {
                 flow<SearchRun> {
                     emit(SearchRun.Loading(lastResults))
-                    val results = media.search(q, types)
+                    val results = media.search(q, types, on)
                     lastResults = results
                     emit(SearchRun.Done(results))
                 }
@@ -113,6 +115,9 @@ class SearchViewModel @Inject constructor(
         recent.observe()
     ) { run, library, adding, picker, recent ->
         buildState(run, library, adding, picker).copy(recent = recent)
+    }.combine(platforms) { state, on ->
+        // Narrows what's already on screen at once, while the full answer is on its way.
+        state.copy(platforms = on, rows = state.rows.filter { it.isOn(on) })
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), SearchUiState())
 
     fun clearQuery() = query.clearText()
@@ -135,6 +140,10 @@ class SearchViewModel @Inject constructor(
         val q = query.text.toString().trim()
         if (q.length >= MIN_QUERY_LENGTH) viewModelScope.launch { recent.add(q) }
     }
+
+    /** Adds [platform] to what games are narrowed to, or takes it out. */
+    fun togglePlatform(platform: GamePlatform) =
+        platforms.update { if (platform in it) it - platform else it + platform }
 
     fun retry() = retry.update { it + 1 }
 
@@ -295,6 +304,9 @@ class SearchViewModel @Inject constructor(
             }
     }
 }
+
+private fun ResultRow.isOn(platforms: Set<GamePlatform>) =
+    platforms.isEmpty() || metadata.type != MediaType.GAME || metadata.platforms.any { it in platforms }
 
 fun ListPickerState.toggle(listId: Long) =
     copy(choices = choices.map { if (it.id == listId) it.copy(checked = !it.checked) else it })

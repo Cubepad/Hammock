@@ -4,6 +4,7 @@ import app.hammock.data.remote.ApiCredentials
 import app.hammock.data.remote.NetworkResult
 import app.hammock.data.remote.getOrNull
 import app.hammock.data.remote.safeApiCall
+import app.hammock.domain.model.GamePlatform
 import app.hammock.domain.model.MediaMetadata
 import java.time.Clock
 import java.time.Duration
@@ -12,7 +13,8 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
 
 interface IgdbDataSource {
-    suspend fun search(query: String): NetworkResult<List<MediaMetadata>>
+    /** Games matching [query], on any of [platforms] when there are some. */
+    suspend fun search(query: String, platforms: Set<GamePlatform> = emptySet()): NetworkResult<List<MediaMetadata>>
     suspend fun game(id: String): NetworkResult<MediaMetadata>
 
     /** Recent releases people have been waiting for. */
@@ -29,8 +31,10 @@ class IgdbRemoteDataSource @Inject constructor(
     private val clock: Clock
 ) : IgdbDataSource {
 
-    override suspend fun search(query: String) =
-        withToken { auth -> games(auth, IgdbQueries.search(query)).mapNotNull { it.toMetadata() } }
+    override suspend fun search(query: String, platforms: Set<GamePlatform>): NetworkResult<List<MediaMetadata>> {
+        val body = IgdbQueries.search(query, platforms.sorted().flatMap { it.igdbIds })
+        return withToken { auth -> games(auth, body).mapNotNull { it.toMetadata() } }
+    }
 
     override suspend fun popular(): NetworkResult<List<MediaMetadata>> {
         val now = clock.instant()

@@ -69,7 +69,7 @@ object Fixtures {
     const val IGDB_GAMES = """
     [{"id":1026,"name":"The Legend of Zelda: Breath of the Wild","cover":{"id":1,"image_id":"co3p2d"},
       "first_release_date":1488499200,"genres":[{"id":31,"name":"Adventure"},{"id":12,"name":"Role-playing (RPG)"}],
-      "summary":"Step into a world.",
+      "summary":"Step into a world.","platforms":[130,41],
       "involved_companies":[{"id":1,"company":{"id":70,"name":"Nintendo"},"developer":false},
                             {"id":2,"company":{"id":9,"name":"Nintendo EPD"},"developer":true}]},
      {"id":99,"name":""}]

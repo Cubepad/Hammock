@@ -101,6 +101,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.hammock.R
 import app.hammock.data.remote.ImageUrls
+import app.hammock.domain.model.GamePlatform
 import app.hammock.domain.model.MediaItem
 import app.hammock.domain.model.MediaKey
 import app.hammock.domain.model.MediaMetadata
@@ -142,6 +143,7 @@ import app.hammock.ui.motion.hammockSpring
 import app.hammock.ui.motion.reduceMotion
 import app.hammock.ui.motion.springyClickable
 import app.hammock.ui.navigation.LocalFloatingBarInset
+import app.hammock.ui.search.PlatformFilter
 import app.hammock.ui.search.ResultRow
 import app.hammock.ui.search.SearchField
 import app.hammock.ui.search.SearchIdle
@@ -186,7 +188,8 @@ fun ShelfRoute(
         onSort = shelfViewModel::sortWaiting,
         adding = searchViewModel.addingKeys.collectAsStateWithLifecycle().value,
         onUseRecent = searchViewModel::useRecent,
-        onClearRecent = searchViewModel::clearRecent
+        onClearRecent = searchViewModel::clearRecent,
+        onTogglePlatform = searchViewModel::togglePlatform
     )
     SearchListPicker(search, searchViewModel)
 }
@@ -209,7 +212,8 @@ fun ShelfScreen(
     onSort: (WaitingSort) -> Unit = {},
     adding: Set<MediaKey> = emptySet(),
     onUseRecent: (String) -> Unit = {},
-    onClearRecent: () -> Unit = {}
+    onClearRecent: () -> Unit = {},
+    onTogglePlatform: (GamePlatform) -> Unit = {}
 ) {
     val spacing = HammockTheme.spacing
     val searchFocus = remember { FocusRequester() }
@@ -278,6 +282,15 @@ fun ShelfScreen(
                 focusRequester = searchFocus,
                 modifier = Modifier.padding(start = spacing.screenEdge, end = spacing.screenEdge, top = spacing.sm)
             )
+            if (shelf.type == MediaType.GAME) {
+                AnimatedVisibility(
+                    visible = searching,
+                    enter = fadeIn() + expandVertically(),
+                    exit = fadeOut() + shrinkVertically()
+                ) {
+                    PlatformFilter(search.platforms, onTogglePlatform, Modifier.padding(top = spacing.sm))
+                }
+            }
         }
     ) {
         if (searching && search.phase != SearchPhase.Idle) {

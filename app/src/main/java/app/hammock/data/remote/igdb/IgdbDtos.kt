@@ -12,6 +12,8 @@ data class IgdbGameDto(
     @SerialName("first_release_date") val firstReleaseDate: Long? = null,
     val genres: List<IgdbNamedDto> = emptyList(),
     val summary: String? = null,
+    /** Platform ids; see [igdbIds]. */
+    val platforms: List<Long> = emptyList(),
     @SerialName("involved_companies") val involvedCompanies: List<IgdbInvolvedCompanyDto> = emptyList(),
     /** Only when asked for; see [IgdbQueries.similar]. */
     @SerialName("similar_games") val similarGames: List<IgdbGameDto> = emptyList()

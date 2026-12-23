@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -54,6 +55,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ToggleButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -95,6 +97,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.hammock.R
 import app.hammock.data.remote.ImageUrls
+import app.hammock.domain.model.GamePlatform
 import app.hammock.domain.model.MediaType
 import app.hammock.domain.model.Source
 import app.hammock.domain.model.Status
@@ -236,6 +239,39 @@ fun MediaType.searchHintRes(): Int = when (this) {
     MediaType.GAME -> R.string.search_hint_games
 }
 
+/** What games can be narrowed to while searching. Any of the ones picked will do; none means anything. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun PlatformFilter(selected: Set<GamePlatform>, onToggle: (GamePlatform) -> Unit, modifier: Modifier = Modifier) {
+    val spacing = HammockTheme.spacing
+    LazyRow(
+        horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+        contentPadding = PaddingValues(horizontal = spacing.screenEdge),
+        modifier = modifier.testTag(SearchTestTags.PLATFORMS)
+    ) {
+        items(GamePlatform.entries, key = { it.name }) { platform ->
+            ToggleButton(checked = platform in selected, onCheckedChange = { onToggle(platform) }) {
+                Text(stringResource(platform.labelRes()), maxLines = 1)
+            }
+        }
+    }
+}
+
+private fun GamePlatform.labelRes(): Int = when (this) {
+    GamePlatform.PC -> R.string.platform_pc
+    GamePlatform.PS5 -> R.string.platform_ps5
+    GamePlatform.XBOX -> R.string.platform_xbox
+    GamePlatform.SWITCH_2 -> R.string.platform_switch_2
+    GamePlatform.SWITCH -> R.string.platform_switch
+    GamePlatform.PS4 -> R.string.platform_ps4
+    GamePlatform.MOBILE -> R.string.platform_mobile
+}
+
+/** "PC, PS5, Xbox": what a game is out on, when the source says. */
+@Composable
+private fun ResultRow.platformLine(): String? =
+    metadata.platforms.sorted().map { stringResource(it.labelRes()) }.joinToString(", ").takeIf(String::isNotEmpty)
+
 /** Search results, loading, offline and no-match states. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -269,7 +305,13 @@ fun SearchResultsContent(
             MessageState(
                 icon = R.drawable.ic_search,
                 title = stringResource(R.string.search_no_matches_title, queryText.trim()),
-                body = stringResource(R.string.search_no_matches_body)
+                body = stringResource(
+                    if (state.platforms.isEmpty()) {
+                        R.string.search_no_matches_body
+                    } else {
+                        R.string.search_no_matches_platform
+                    }
+                )
             )
         }
 
@@ -454,12 +496,22 @@ private fun TopResultCard(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
+                    val playedOn = row.platformLine()
+                    playedOn?.let {
+                        Text(
+                            it,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = OnFeature.copy(alpha = 0.85f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                     meta.overview?.takeIf(String::isNotBlank)?.let {
                         Text(
                             it,
                             style = MaterialTheme.typography.bodySmall,
                             color = OnFeature.copy(alpha = 0.75f),
-                            maxLines = 2,
+                            maxLines = if (playedOn == null) 2 else 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
@@ -504,7 +556,18 @@ internal fun ResultRowItem(
         modifier = modifier
             .resultClickable(onOpen, onChooseLists)
             .testTag(SearchTestTags.row(meta.source, meta.externalId)),
-        extra = { if (showType) MediaTypeChip(meta.type) }
+        extra = {
+            row.platformLine()?.let {
+                Text(
+                    it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            if (showType) MediaTypeChip(meta.type)
+        }
     ) {
         AddState(row, onAdd, onFeature = false)
         // Clear space between the two, so neither is hit by mistake.
@@ -754,6 +817,7 @@ internal fun NoticeCard(notice: SourceNotice, onRetry: () -> Unit, modifier: Mod
 object SearchTestTags {
     const val RECENT = "search-recent"
     const val FIELD = "search-field"
+    const val PLATFORMS = "search-platforms"
     const val RESULTS = "search-results"
     const val ADD = "search-add"
     const val IN_LIBRARY = "search-in-library"

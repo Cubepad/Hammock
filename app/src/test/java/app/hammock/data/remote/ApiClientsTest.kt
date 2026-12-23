@@ -10,6 +10,7 @@ import app.hammock.data.remote.openlibrary.OpenLibraryRemoteDataSource
 import app.hammock.data.remote.tmdb.TmdbApi
 import app.hammock.data.remote.tmdb.TmdbRemoteDataSource
 import app.hammock.di.NetworkModule
+import app.hammock.domain.model.GamePlatform
 import app.hammock.domain.model.Maker
 import app.hammock.domain.model.MakerKind
 import app.hammock.domain.model.MediaType
@@ -253,6 +254,17 @@ class ApiClientsTest {
         assertEquals("second search reuses the stored token", "/games", server.takeRequest().url.encodedPath)
         assertEquals(3, server.requestCount)
         assertEquals("tok-1", store.token?.accessToken)
+    }
+
+    @Test
+    fun igdbSearchNarrowsToPlatforms() = runTest {
+        server.enqueue(ok(tokenJson))
+        server.enqueue(ok(Fixtures.IGDB_GAMES))
+        val result = igdb().search("zelda", setOf(GamePlatform.XBOX, GamePlatform.PC)) as NetworkResult.Success
+        assertEquals("the Wii U isn't one it offers", setOf(GamePlatform.SWITCH), result.data.first().platforms)
+        server.takeRequest()
+        val body = requireNotNull(server.takeRequest().body).utf8()
+        assertTrue(body, body.endsWith("; where platforms = (6,169,49); limit 20;"))
     }
 
     @Test

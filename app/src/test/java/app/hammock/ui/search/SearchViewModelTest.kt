@@ -7,6 +7,7 @@ import app.hammock.data.local.HammockDatabase
 import app.hammock.data.remote.NetworkResult
 import app.hammock.data.repository.ListRepository
 import app.hammock.data.repository.MediaRepository
+import app.hammock.domain.model.GamePlatform
 import app.hammock.domain.model.MediaType
 import app.hammock.domain.model.Source
 import app.hammock.testutil.FakeIgdb
@@ -142,6 +143,36 @@ class SearchViewModelTest {
         advanceUntilIdle()
         assertEquals(listOf(MediaType.GAME), state().rows.map { it.metadata.type })
         assertEquals("TMDB is not called for games", 0, tmdb.searchCalls)
+    }
+
+    @Test
+    fun pickingAConsoleNarrowsGames() = runTest(dispatcher) {
+        vm = newVm(MediaType.GAME)
+        igdb.searchResult = NetworkResult.Success(
+            listOf(
+                game("1", "Both").copy(platforms = setOf(GamePlatform.PC, GamePlatform.PS5)),
+                game("2", "Switch only").copy(platforms = setOf(GamePlatform.SWITCH))
+            )
+        )
+        val state = collect()
+        type("dune")
+        advanceUntilIdle()
+        assertEquals(2, state().rows.size)
+
+        vm.togglePlatform(GamePlatform.PS5)
+        advanceUntilIdle()
+        assertEquals("asks IGDB again, for PS5 alone", listOf(emptySet(), setOf(GamePlatform.PS5)), igdb.searchedOn)
+        assertEquals(listOf("Both"), state().rows.map { it.metadata.title })
+
+        vm.togglePlatform(GamePlatform.SWITCH)
+        advanceUntilIdle()
+        assertEquals("either will do", 2, state().rows.size)
+
+        vm.togglePlatform(GamePlatform.PS5)
+        vm.togglePlatform(GamePlatform.SWITCH)
+        advanceUntilIdle()
+        assertEquals(2, state().rows.size)
+        assertEquals("the first answer is remembered", 3, igdb.searchedOn.size)
     }
 
     @Test

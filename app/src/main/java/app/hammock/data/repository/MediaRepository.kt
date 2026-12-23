@@ -15,6 +15,7 @@ import app.hammock.data.remote.map
 import app.hammock.data.remote.openlibrary.OpenLibraryDataSource
 import app.hammock.data.remote.tmdb.TmdbDataSource
 import app.hammock.data.remote.tmdb.TvShowDetails
+import app.hammock.domain.model.GamePlatform
 import app.hammock.domain.model.Maker
 import app.hammock.domain.model.MakerWorks
 import app.hammock.domain.model.MediaItem
@@ -76,8 +77,13 @@ class MediaRepository @Inject constructor(
     /**
      * Searches the sources that serve [types] in parallel. A failing source does not hide the
      * others' results. Cancelling the caller cancels the requests.
+     * [platforms] narrows the games to those on any of them; nothing else is affected.
      */
-    suspend fun search(query: String, types: Set<MediaType> = MediaType.entries.toSet()): SearchResults {
+    suspend fun search(
+        query: String,
+        types: Set<MediaType> = MediaType.entries.toSet(),
+        platforms: Set<GamePlatform> = emptySet()
+    ): SearchResults {
         val normalized = query.trim().replace(Regex("\\s+"), " ")
         if (normalized.isEmpty() || types.isEmpty()) return SearchResults.Empty
         val sources = buildList {
@@ -86,7 +92,7 @@ class MediaRepository @Inject constructor(
             if (MediaType.GAME in types) add(Source.IGDB)
         }
         val results = coroutineScope {
-            sources.map { source -> source to async { searchSource(source, normalized) } }
+            sources.map { source -> source to async { searchSource(source, normalized, platforms) } }
                 .map { (source, deferred) -> source to deferred.await() }
         }
         val items = results.flatMap { (_, r) -> (r as? NetworkResult.Success)?.data.orEmpty() }
@@ -96,12 +102,17 @@ class MediaRepository @Inject constructor(
         return SearchResults(items, failures)
     }
 
-    private suspend fun searchSource(source: Source, query: String): NetworkResult<List<MediaMetadata>> {
-        val cacheKey = source to query.lowercase()
+    private suspend fun searchSource(
+        source: Source,
+        query: String,
+        platforms: Set<GamePlatform>
+    ): NetworkResult<List<MediaMetadata>> {
+        val filter = if (source == Source.IGDB) platforms.sorted().joinToString("") { "\n$it" } else ""
+        val cacheKey = source to query.lowercase() + filter
         synchronized(searchCache) { searchCache[cacheKey] }?.let { return NetworkResult.Success(it) }
         val result = when (source) {
             Source.TMDB -> tmdb.search(query)
-            Source.IGDB -> igdb.search(query)
+            Source.IGDB -> igdb.search(query, platforms)
             Source.OPEN_LIBRARY -> openLibrary.search(query)
         }
         if (result is NetworkResult.Success) synchronized(searchCache) { searchCache[cacheKey] = result.data }

@@ -43,10 +43,14 @@ interface TwitchAuthApi {
 
 object IgdbQueries {
     private const val FIELDS =
-        "name,cover.image_id,first_release_date,genres.name,summary," +
+        "name,cover.image_id,first_release_date,genres.name,summary,platforms," +
             "involved_companies.company.name,involved_companies.developer"
 
-    fun search(text: String, limit: Int = 20): String = "search \"${escape(text)}\"; fields $FIELDS; limit $limit;"
+    /** Games matching [text], on at least one of [platformIds] when there are any. */
+    fun search(text: String, platformIds: List<Long> = emptyList(), limit: Int = 20): String {
+        val where = if (platformIds.isEmpty()) "" else " where platforms = (${platformIds.joinToString(",")});"
+        return "search \"${escape(text)}\"; fields $FIELDS;$where limit $limit;"
+    }
 
     fun byId(id: Long): String = "fields $FIELDS; where id = $id; limit 1;"
 

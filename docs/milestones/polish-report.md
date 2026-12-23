@@ -352,3 +352,9 @@ Checks: 217 tests pass (12 new), with ktlint and the debug and benchmark builds.
 - **App icon shortcuts:** Search, and Pick for me, which makes a pick and scrolls to it.
 
 Checks: 251 tests pass (34 new), with ktlint and the debug and benchmark builds. Seen on the emulator in dark: shares from YouTube, Steam, Goodreads and article text, adding and undoing, rotation, selected text, a returning show, sorting, and both shortcuts. Shares were sent as test messages rather than from the real apps, and light mode was not looked at.
+
+## Round 20: game search by console
+
+- **Console buttons** under the search bar on the Games shelf: PC, PS5, Xbox, Switch 2, Switch, PS4 and Mobile. Pick one or several; a game on any of them counts. IGDB does the narrowing (`where platforms = (...)`), so a filtered search still brings back full results. Xbox covers One and Series X|S; Mobile covers iOS and Android.
+- **Each game in search says what it's on**, on Home too. Older consoles aren't named.
+- The choice stays until the app closes. Platforms aren't saved with a game, so there is no migration.

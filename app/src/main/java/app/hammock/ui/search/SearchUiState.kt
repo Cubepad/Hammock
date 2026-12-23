@@ -1,5 +1,6 @@
 package app.hammock.ui.search
 
+import app.hammock.domain.model.GamePlatform
 import app.hammock.domain.model.MediaKey
 import app.hammock.domain.model.MediaMetadata
 import app.hammock.domain.model.Source
@@ -54,5 +55,7 @@ data class SearchUiState(
     /** Results span every media type, so each row names its type. */
     val mixedTypes: Boolean = false,
     /** Recent searches, newest first, for the idle screen. */
-    val recent: List<String> = emptyList()
+    val recent: List<String> = emptyList(),
+    /** What games are narrowed to; empty means anything. Offered on the Games shelf only. */
+    val platforms: Set<GamePlatform> = emptySet()
 )

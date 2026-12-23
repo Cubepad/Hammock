@@ -63,6 +63,14 @@
     <string name="search_choose_lists">Choose lists</string>
     <string name="search_choose_lists_for">Choose lists for %1$s</string>
     <string name="search_in_library">In your library</string>
+    <string name="search_no_matches_platform">Try another console, or check the spelling.</string>
+    <string name="platform_pc">PC</string>
+    <string name="platform_ps5">PS5</string>
+    <string name="platform_xbox">Xbox</string>
+    <string name="platform_switch_2">Switch 2</string>
+    <string name="platform_switch">Switch</string>
+    <string name="platform_ps4">PS4</string>
+    <string name="platform_mobile">Mobile</string>
     <string name="search_top_result">Top result</string>
     <string name="search_more_results">More results</string>
     <string name="search_want_to">Want to</string>

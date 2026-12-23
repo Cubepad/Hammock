@@ -13,6 +13,7 @@ import app.hammock.data.remote.tmdb.TmdbDataSource
 import app.hammock.data.remote.tmdb.TvShowDetails
 import app.hammock.data.repository.DefaultListNames
 import app.hammock.domain.model.EpisodeMetadata
+import app.hammock.domain.model.GamePlatform
 import app.hammock.domain.model.Maker
 import app.hammock.domain.model.MakerWorks
 import app.hammock.domain.model.MediaMetadata
@@ -105,7 +106,13 @@ class FakeTmdb : TmdbDataSource {
 
 class FakeIgdb : IgdbDataSource {
     var searchResult: NetworkResult<List<MediaMetadata>> = NetworkResult.Success(emptyList())
-    override suspend fun search(query: String) = searchResult
+
+    /** The platforms each search asked for. */
+    val searchedOn = mutableListOf<Set<GamePlatform>>()
+    override suspend fun search(query: String, platforms: Set<GamePlatform>): NetworkResult<List<MediaMetadata>> {
+        searchedOn += platforms
+        return searchResult
+    }
     var popularResult: NetworkResult<List<MediaMetadata>> = NetworkResult.Success(emptyList())
     override suspend fun game(id: String): NetworkResult<MediaMetadata> = NetworkResult.NotFound
     override suspend fun popular() = popularResult
