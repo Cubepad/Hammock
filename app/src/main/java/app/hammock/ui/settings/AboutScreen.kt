@@ -6,7 +6,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
@@ -18,16 +17,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
@@ -42,10 +37,10 @@ import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import app.hammock.BuildConfig
 import app.hammock.R
+import app.hammock.ui.components.AppLogo
 import app.hammock.ui.components.ChromeButton
 import app.hammock.ui.components.GroupedGap
 import app.hammock.ui.components.HEADER_RANGE
-import app.hammock.ui.components.HeaderCollapse
 import app.hammock.ui.components.ScreenHeader
 import app.hammock.ui.components.SectionHeader
 import app.hammock.ui.components.SkyScaffold
@@ -108,12 +103,11 @@ fun AboutScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     }
 }
 
-/** The app's mark on a sunset disc, its name, version and what it's for. */
+/** The app's icon, its name, version and what it's for. */
 @Composable
 private fun AppCard(modifier: Modifier = Modifier) {
     val spacing = HammockTheme.spacing
     val scheme = MaterialTheme.colorScheme
-    val sunset = HammockTheme.sunset
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(spacing.xs),
@@ -124,19 +118,7 @@ private fun AppCard(modifier: Modifier = Modifier) {
             .padding(horizontal = spacing.card, vertical = spacing.xl)
             .semantics(mergeDescendants = true) {}
     ) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .size(MARK_DISC)
-                .background(Brush.verticalGradient(listOf(sunset.sunCore, sunset.sunGlow)), CircleShape)
-        ) {
-            Icon(
-                painterResource(R.drawable.ic_notification),
-                contentDescription = null,
-                tint = scheme.surface,
-                modifier = Modifier.size(MARK_ICON)
-            )
-        }
+        AppLogo(LOGO_SIZE)
         Text(
             stringResource(R.string.app_name),
             style = MaterialTheme.typography.headlineSmall,
@@ -217,8 +199,7 @@ private fun CreditRow(credit: SourceCredit, shape: Shape, onOpen: () -> Unit, mo
     }
 }
 
-private val MARK_DISC = 72.dp
-private val MARK_ICON = 40.dp
+private val LOGO_SIZE = 80.dp
 
 @PreviewLightDark
 @Composable

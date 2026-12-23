@@ -4,6 +4,8 @@
     <color name="window_background">#FFFFF6EF</color>
     <!-- The tangerine accent (the theme's primary), for the notification icon tint. -->
     <color name="hammock_tangerine">#FFB33F0C</color>
+    <!-- The dark sky behind the launcher icon, which the sun's glow fades out to. -->
+    <color name="launcher_sky">#FF38144C</color>
     <!-- Widget rows: frosted over the sky, so the sunset shows through at the edges. -->
     <color name="widget_row">#C7FFFFFF</color>
     <color name="widget_step">#FFB33F0C</color>

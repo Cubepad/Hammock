@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,7 +23,6 @@ import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -35,6 +33,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import app.hammock.R
 import app.hammock.domain.rules.YearReview
+import app.hammock.ui.components.AppLogo
 import app.hammock.ui.components.MediaTypeNavOrder
 import app.hammock.ui.components.SunsetSky
 import app.hammock.ui.components.nameRes
@@ -145,12 +144,7 @@ private fun CardFooter(review: YearReview) {
             .fillMaxWidth()
             .padding(start = spacing.xl, end = spacing.xl, top = spacing.lg)
     ) {
-        Icon(
-            painterResource(R.drawable.ic_notification),
-            contentDescription = null,
-            tint = scheme.primary,
-            modifier = Modifier.size(20.dp)
-        )
+        AppLogo(24.dp)
         Text(
             stringResource(R.string.app_name),
             style = MaterialTheme.typography.labelLarge,

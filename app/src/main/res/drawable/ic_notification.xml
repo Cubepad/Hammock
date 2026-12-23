@@ -1,22 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The launcher mark, cropped to its shapes, for the status bar (white only, as Android wants). -->
+<!--
+  Hammock's icon as a solid symbol for the status bar, which only uses one colour: the sun and two
+  hanging folds, with gaps between them where the full icon changes shade.
+-->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="700"
-    android:viewportHeight="700">
-    <group
-        android:translateX="-190"
-        android:translateY="-168">
-        <path
-            android:fillColor="#FFFFFFFF"
-            android:pathData="M336,478A204,204 0,0 1,744 478Z" />
-        <path
-            android:fillColor="#FFFFFFFF"
-            android:pathData="M222,520C350,692 730,692 858,520C768,842 312,842 222,520Z" />
-        <path
-            android:pathData="M190,477L222,520C350,692 730,692 858,520L890,477"
-            android:strokeWidth="30"
-            android:strokeColor="#FFFFFFFF" />
-    </group>
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Sun -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M6.84,8.52C8.56,9.03 10.28,9.30 12.00,9.30C13.72,9.30 15.44,9.03 17.16,8.52A5.19,5.19 0 1 0 6.84,8.52Z" />
+    <!-- First fold -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M1.35,7.66C4.90,9.95 8.45,10.95 12.00,10.95C15.55,10.95 19.10,9.95 22.65,7.66A11,11 0 0 1 22.98,11.04C19.32,14.06 15.66,15.35 12.00,15.35C8.34,15.35 4.68,14.06 1.02,11.04A11,11 0 0 1 1.35,7.66Z" />
+    <!-- Second fold -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M1.16,12.25C4.77,15.19 8.39,16.45 12.00,16.45C15.61,16.45 19.23,15.19 22.84,12.25A11,11 0 0 1 1.16,12.25Z" />
 </vector>

@@ -278,7 +278,7 @@ Checked on the emulator with animations slowed 10x: tab taps, back from a tab to
 - **Themed icons have their own drawing:** the half sun and the hammock in one colour.
 - **The status bar icon matches.**
 - The old fallback WebPs are gone. Android 13, the oldest version supported, always uses the adaptive icon.
-- The source artwork is in `design/dusk-icon`.
+- Replaced in Round 16.
 
 ## Round 14: year in review, More like this, TMDB scores (15 Dec 2026)
 
@@ -310,3 +310,12 @@ Checked on the emulator with animations slowed 10x: tab taps, back from a tab to
 **Checked on the emulator:** the upgrade, over a real library: all 255 rows in the five tables were identical before and after. Studio and network pages in light mode; a studio page in dark mode, at 1.5x text and offline; opening a title from a studio page and going back. Adding from a studio page and Try again after going back online were not tapped through; they use the same code as Home and have unit tests.
 
 **Tests:** 202 pass, 9 of them new, including one that builds a version 1 database and upgrades it.
+
+## Round 16: a simpler app icon (22 Dec 2026)
+
+- **The icon is now a sun settling behind three hanging folds of cloth.** The old scene had too many parts to read when small, and a hammock seen from the side left the top and bottom of the icon empty. The folds fill it, and still sag like a hammock.
+- The foreground layer is a 432 px PNG, because Android vectors can't blur a shadow. The background layer is one colour.
+- **Themed icons** use the same picture in four shades of the launcher's colour, without the glow.
+- **The About page and the year in review share card** show the real icon, drawn from the launcher's own layers (`AppLogo`).
+- **Notifications** use a solid version with two folds, because the status bar allows only one colour.
+- The source artwork is in `design/fabric-icon`; the old icon's is gone.
