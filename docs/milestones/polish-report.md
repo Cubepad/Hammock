@@ -364,3 +364,13 @@ Checks: 251 tests pass (34 new), with ktlint and the debug and benchmark builds.
 - **Home's search mixes its results.** They were listed by source: movies and shows, then books, then games. Now `SearchRules` scores each by how closely the title matches (or its author or studio) and how well known it is, so "elden ring" starts with the game and "dune" with the 2021 film. Anything that matches comes before anything that doesn't.
 - How well known comes from TMDB votes and popularity, IGDB ratings and pre-release follows, and Open Library readers, each on its own scale. It is only used for ordering, and never saved.
 - The search on each shelf keeps its source's own order. Sharing to Hammock gets the new order too.
+
+## Round 22: the widget redesigned
+
+- **The Continue card on the home screen.** Each card is the whole poster on its own blurred colours, with white words, the wavy line and a white step button. The old sky, frosted rows and flat bar are gone; the sky stays for the empty widget.
+- **It says what's next.** Shows name the episode the button will mark ("S2 · E1", with its name, or when it airs) instead of the last one watched. Books show the page and games the percent, with what's left.
+- **A layout for each size:** a strip for one row (new: the widget couldn't be one row tall before), poster and number side by side at 2 × 2, the poster on top at 2 × 3, the full card at 4 × 2, and at 4 × 3 the next one or two things underneath.
+- **Quick taps:** the widget follows the library while it is awake, so each tap draws its own result.
+- `WidgetWords` picks the words, `WidgetArt` draws the background, crop and line. White text keeps at least 5 to 1 contrast on any poster. Text follows the system font size up to 130%, since a card can't grow. No migration and no new library.
+
+Checks: 271 tests pass (11 new), with ktlint and the debug build. Seen on the emulator at 2 × 1, 2 × 2, 2 × 3, 3 × 2, 4 × 1, 4 × 2 and 4 × 3, in light and dark, with large text, with one to three items and empty. Not seen: books, landscape, and other launchers.

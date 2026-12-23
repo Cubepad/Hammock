@@ -3,8 +3,12 @@ package app.hammock.ui.widget
 import android.content.Context
 import android.graphics.Bitmap
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.glance.ColorFilter
 import androidx.glance.GlanceId
@@ -27,7 +31,6 @@ import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.appwidget.updateAll
 import androidx.glance.background
-import androidx.glance.color.ColorProvider
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
@@ -49,12 +52,16 @@ import app.hammock.R
 import app.hammock.data.remote.ImageUrls
 import app.hammock.data.repository.MediaRepository
 import app.hammock.data.repository.ProgressRepository
+import app.hammock.domain.model.MediaItem
 import app.hammock.domain.model.MediaType
+import app.hammock.ui.components.PosterSeeds
+import app.hammock.ui.components.ProgressSummary
+import app.hammock.ui.components.iconRes
 import app.hammock.ui.components.onTheGo
-import app.hammock.ui.components.progressText
 import app.hammock.ui.theme.HammockDarkColors
 import app.hammock.ui.theme.HammockLightColors
 import coil3.SingletonImageLoader
+import coil3.asImage
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.request.allowHardware
@@ -63,15 +70,26 @@ import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
+import java.time.LocalDate
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.mapLatest
 
 /** One "Now" item as the widget draws it. */
 data class NowWidgetEntry(
     val itemId: Long,
+    val type: MediaType,
     val title: String,
-    val label: String?,
+    val words: WidgetWords,
     val fraction: Float?,
     val poster: Bitmap?,
+    /** The card's own colour, taken from the poster. */
+    val colour: Int,
     /** What the step button says aloud, or null when the item has no step (movies, endless games). */
     val step: String?,
     /** True when the step finishes the item rather than moving it on. */
@@ -86,43 +104,67 @@ interface NowWidgetEntryPoint {
 }
 
 /**
- * The home screen widget, on the app's sunset sky, styled like the app's grouped lists.
- * - Small: the thing you moved most recently, its poster filling the tile, with its progress.
- * - Bigger: up to three things on the go, one frosted row each, as many as the height fits.
- * Every item has the same one-tap step as the Continue cards (next episode, +10 pages, +5%), and
- * tapping anywhere else opens its page. It redraws when progress changes (see
- * [NowWidgetUpdater]) and once a day.
+ * The home screen widget: the Continue card from Home. Each card is the item's whole poster on its
+ * own colours, what comes next, and the same one-tap step as in the app (next episode, +10 pages,
+ * +5%). Tapping anywhere else opens the item. The shape follows the widget's size:
+ * - One row: [StripCard], poster, words and step in a line.
+ * - Two by two: [SquareCard], the number large beside the poster.
+ * - Taller than wide: [CoverCard], the poster over the words.
+ * - Wide: [WideCard], and from three rows up the next two things on the go under it.
+ *
+ * It redraws when progress changes (see [NowWidgetUpdater]) and once a day.
  */
 class NowWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val entries = load(context)
+        val entries = entries(context)
+        val first = entries.first()
         provideContent {
-            GlanceTheme(colors = WidgetColors) { Content(entries) }
+            // Followed rather than read once: a second tap on the step must draw its own result.
+            val now by entries.collectAsState(first)
+            GlanceTheme(colors = WidgetColors) { Content(now) }
         }
     }
 
-    private suspend fun load(context: Context): List<NowWidgetEntry> {
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun entries(context: Context): Flow<List<NowWidgetEntry>> {
         val deps = EntryPointAccessors.fromApplication(context, NowWidgetEntryPoint::class.java)
-        val items = deps.media().observeLibrary().first()
-        val progress = deps.progress().observeAllProgress().first()
-        val counts = deps.progress().observeEpisodeCounts().first()
-        val returned = deps.progress().observeReturned().first()
-        val res = context.resources
-        return onTheGo(items, progress, counts, returned).take(MAX_ITEMS).map { (item, summary) ->
-            val finishes = summary?.complete == true
-            NowWidgetEntry(
-                itemId = item.id,
-                title = item.title,
-                label = progressText(res, item, summary),
-                fraction = summary?.fraction,
-                poster = poster(context, ImageUrls.poster(item.source, item.imageRef, ImageUrls.Size.THUMB)),
-                step = stepDescription(context, item.type, item.title, finishes)
-                    .takeUnless { item.type == MediaType.GAME && summary?.percent == null },
-                stepFinishes = finishes
-            )
+        return combine(
+            deps.media().observeLibrary(),
+            deps.progress().observeAllProgress(),
+            deps.progress().observeEpisodeCounts(),
+            deps.progress().observeReturned()
+        ) { items, progress, counts, returned -> onTheGo(items, progress, counts, returned).take(MAX_ITEMS) }
+            .distinctUntilChanged()
+            .mapLatest { shown -> shown.map { (item, summary) -> entry(context, deps, item, summary) } }
+            .flowOn(Dispatchers.Default)
+    }
+
+    private suspend fun entry(
+        context: Context,
+        deps: NowWidgetEntryPoint,
+        item: MediaItem,
+        summary: ProgressSummary?
+    ): NowWidgetEntry {
+        val upNext = if (item.type == MediaType.TV) deps.progress().upNext(item.id) else null
+        val words = widgetWords(context.resources, item, summary, upNext, LocalDate.now())
+        val finishes = summary?.complete == true
+        val poster = poster(context, ImageUrls.poster(item.source, item.imageRef, ImageUrls.Size.GRID))
+        val seed = item.imageRef?.let { ref ->
+            poster?.let { PosterSeeds.compute(PosterSeeds.key(item.source, ref), it.asImage()) }
         }
+        return NowWidgetEntry(
+            itemId = item.id,
+            type = item.type,
+            title = item.title,
+            words = words,
+            fraction = summary?.fraction,
+            poster = poster,
+            colour = cardColour(seed?.toArgb() ?: HammockLightColors.primary.toArgb()),
+            step = words.step?.let { stepDescription(context, item.type, item.title, finishes) },
+            stepFinishes = finishes
+        )
     }
 
     /** Posters come from Coil's disk cache when they have been seen in the app; small, software bitmaps. */
@@ -139,8 +181,8 @@ class NowWidget : GlanceAppWidget() {
 
     companion object {
         private const val MAX_ITEMS = 3
-        private const val POSTER_PX_WIDTH = 300
-        private const val POSTER_PX_HEIGHT = 450
+        private const val POSTER_PX_WIDTH = 342
+        private const val POSTER_PX_HEIGHT = 513
 
         suspend fun refresh(context: Context) = NowWidget().updateAll(context)
     }
@@ -183,306 +225,422 @@ class StepAction : ActionCallback {
 
 private val WidgetColors = ColorProviders(light = HammockLightColors, dark = HammockDarkColors)
 
-/** Text and bars drawn over a poster always sit on the dark fade, in both themes. */
-private val OnPoster = ColorProvider(Color.White)
-private val OnPosterMuted = ColorProvider(Color(0xD9FFFFFF))
-private val OnPosterTrack = ColorProvider(Color(0x4DFFFFFF))
-private val OnPosterStep = ColorProvider(Color(0xFF4A1500))
-private val Track = ColorProvider(day = Color(0x2625150F), night = Color(0x33F5DFD6))
+/** Cards are always dark enough for white, in both themes. */
+private val OnCard = ColorProvider(Color.White)
+private val OnCardSoft = ColorProvider(Color(0xE0FFFFFF))
+private val OnButton = ColorProvider(Color(0xFF2A120A))
 
 @Composable
 private fun Content(entries: List<NowWidgetEntry>) {
     val size = LocalSize.current
-    val wide = size.width >= WIDE_WIDTH
-    val hero = entries.firstOrNull()?.takeIf { !wide && it.poster != null }
-    if (hero != null) {
-        PosterHero(hero)
-        return
+    val first = entries.firstOrNull()
+    when {
+        first == null -> Empty(size)
+        size.width >= WIDE_WIDTH && size.height >= STACK_HEIGHT && entries.size > 1 -> Stack(entries, size)
+        else -> Card(first, size)
     }
-    // The app's signature: the sunset sky, rose at the top fading into the page colour.
-    Column(
+}
+
+/** The biggest size: the first item's card, and under it the next one or two. */
+@Composable
+private fun Stack(entries: List<NowWidgetEntry>, size: DpSize) {
+    val rest = entries.drop(1)
+    Column(GlanceModifier.fillMaxSize()) {
+        Card(entries.first(), DpSize(size.width, size.height - STACK_ROW - STACK_GAP))
+        Spacer(GlanceModifier.height(STACK_GAP))
+        Row {
+            val width = (size.width - STACK_GAP * (rest.size - 1)) / rest.size
+            rest.forEachIndexed { index, entry ->
+                if (index > 0) Spacer(GlanceModifier.width(STACK_GAP))
+                Card(entry, DpSize(width, STACK_ROW))
+            }
+        }
+    }
+}
+
+/** One item, laid out for [size]. */
+@Composable
+private fun Card(entry: NowWidgetEntry, size: DpSize) {
+    val context = LocalContext.current
+    Box(
         modifier = GlanceModifier
-            .fillMaxSize()
-            .cornerRadius(WIDGET_CORNER)
-            .background(ImageProvider(R.drawable.widget_sky))
-            .padding(WIDGET_PADDING)
+            .size(size.width, size.height)
+            .cornerRadius(CARD_CORNER)
+            .clickable(actionStartActivity(AppIntents.open(context, entry.itemId)))
+            .semantics { contentDescription = entry.spoken(context) }
     ) {
-        Header(entries.size, size.width - WIDGET_PADDING * 2)
-        Spacer(GlanceModifier.height(HEADER_GAP))
-        if (entries.isEmpty()) {
-            Empty(size.width - WIDGET_PADDING * 2)
+        Image(
+            provider = ImageProvider(backdrop(entry.poster, entry.colour, size.width / size.height)),
+            contentDescription = null,
+            contentScale = ContentScale.FillBounds,
+            modifier = GlanceModifier.fillMaxSize()
+        )
+        val wide = size.width >= WIDE_WIDTH
+        // The number needs a readable column beside the poster.
+        val square = entry.words.number != null && size.width >= SQUARE_WIDTH && size.height < size.width * TALL
+        when {
+            size.height < if (wide) WIDE_HEIGHT else SQUARE_HEIGHT -> StripCard(entry, size)
+            wide -> WideCard(entry, size)
+            square -> SquareCard(entry, size)
+            size.height < COVER_HEIGHT -> StripCard(entry, size)
+            else -> CoverCard(entry, size)
+        }
+    }
+}
+
+/** One row: the poster, then the title over where you are. Wide ones add the detail and centre the step. */
+@Composable
+private fun StripCard(entry: NowWidgetEntry, size: DpSize) {
+    val wide = size.width >= WIDE_WIDTH
+    val posterHeight = size.height - STRIP_PADDING * 2
+    val posterWidth = posterHeight * POSTER_ASPECT
+    val step = if (wide) minOf(STRIP_STEP, posterHeight) else SMALL_STEP
+    val room = size.width - STRIP_PADDING * 2 - posterWidth - GAP
+    // A short strip has no height to spare for the line.
+    val bar = entry.fraction.takeIf { size.height >= STRIP_BAR_HEIGHT * widgetFontScale(LocalContext.current) }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = GlanceModifier.fillMaxSize().padding(STRIP_PADDING)
+    ) {
+        Poster(entry, posterWidth, posterHeight)
+        Spacer(GlanceModifier.width(GAP))
+        if (wide) {
+            val textWidth = if (entry.step != null) room - step - STRIP_STEP_GAP else room
+            Column(GlanceModifier.defaultWeight()) {
+                WidgetText(entry.title, WidgetTextStyle.Title, OnCard, textWidth)
+                Spacer(GlanceModifier.height(2.dp))
+                LineAndDetail(entry.words, textWidth)
+                bar?.let {
+                    Spacer(GlanceModifier.height(6.dp))
+                    Bar(it, textWidth)
+                }
+            }
+            StepButton(entry, step, step)
         } else {
-            // As many rows as the height fits, at least one.
-            val room = size.height - WIDGET_PADDING * 2 - HEADER_HEIGHT - HEADER_GAP
-            val fits = ((room + ROW_GAP) / (ROW_MIN_HEIGHT + ROW_GAP)).toInt().coerceIn(1, entries.size)
-            val shown = entries.take(fits)
-            Column(GlanceModifier.fillMaxSize()) {
-                shown.forEachIndexed { index, entry ->
-                    if (index > 0) Spacer(GlanceModifier.height(ROW_GAP))
-                    ItemRow(
-                        entry = entry,
-                        background = rowBackground(index, shown.size),
-                        compact = !wide,
-                        rowWidth = size.width - WIDGET_PADDING * 2,
-                        modifier = GlanceModifier.defaultWeight()
-                    )
+            val textWidth = if (entry.step != null) room - step - 6.dp else room
+            Column(GlanceModifier.defaultWeight()) {
+                WidgetText(entry.title, WidgetTextStyle.SmallTitle, OnCard, room)
+                Spacer(GlanceModifier.height(4.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(GlanceModifier.width(textWidth)) {
+                        WidgetText(entry.words.line, WidgetTextStyle.Strong, OnCardSoft, textWidth, shrink = true)
+                        bar?.let {
+                            Spacer(GlanceModifier.height(6.dp))
+                            Bar(it, textWidth)
+                        }
+                    }
+                    if (entry.step != null) Spacer(GlanceModifier.width(6.dp))
+                    StepButton(entry, step, step)
                 }
             }
         }
     }
 }
 
-/** "Now", big and bold like the app's headings, with how many things are on the go. */
+/** "S2 · E1  Ouroboros", with the detail left out when there is no real room for it. */
 @Composable
-private fun Header(count: Int, width: Dp) {
-    val context = LocalContext.current
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = GlanceModifier
-            .fillMaxWidth()
-            .height(HEADER_HEIGHT)
-            .clickable(actionStartActivity(AppIntents.open(context)))
-    ) {
-        Box(GlanceModifier.defaultWeight()) {
-            WidgetText(
-                text = context.getString(R.string.widget_now),
-                style = WidgetTextStyle.Heading,
-                color = GlanceTheme.colors.onBackground,
-                maxWidth = width - COUNT_ROOM,
-                describe = true
-            )
+private fun LineAndDetail(words: WidgetWords, width: Dp) {
+    val used = widgetTextWidth(LocalContext.current, words.line, WidgetTextStyle.Strong) + 8.dp
+    Row {
+        WidgetText(words.line, WidgetTextStyle.Strong, OnCard, width)
+        words.detail?.takeIf { width - used >= DETAIL_ROOM }?.let {
+            Spacer(GlanceModifier.width(8.dp))
+            WidgetText(it, WidgetTextStyle.Body, OnCardSoft, width - used)
         }
-        if (count > 0) {
-            Box(
-                GlanceModifier
-                    .cornerRadius(12.dp)
-                    .background(GlanceTheme.colors.primary)
-                    .padding(horizontal = 9.dp, vertical = 3.dp)
-            ) {
-                WidgetText(
-                    text = count.toString(),
-                    style = WidgetTextStyle.Count,
-                    color = GlanceTheme.colors.onPrimary,
-                    maxWidth = COUNT_ROOM,
-                    describe = true
-                )
+    }
+}
+
+/** Two by two: the whole poster, and beside it the season small, the episode large, and the step. */
+@Composable
+private fun SquareCard(entry: NowWidgetEntry, size: DpSize) {
+    val scale = widgetFontScale(LocalContext.current)
+    val inner = size.width - SQUARE_PADDING * 2
+    val footer = TITLE_LINE * scale + (if (entry.fraction != null) BAR_HEIGHT + 3.dp else 0.dp)
+    val height = size.height - SQUARE_PADDING - 8.dp - footer - 9.dp
+    val posterWidth = minOf(height * POSTER_ASPECT, size.width * 0.49f)
+    val column = inner - posterWidth - GAP
+    Column(GlanceModifier.fillMaxSize().padding(start = SQUARE_PADDING, top = SQUARE_PADDING, end = SQUARE_PADDING)) {
+        Row {
+            Poster(entry, posterWidth, height)
+            Spacer(GlanceModifier.width(GAP))
+            Column(GlanceModifier.width(column).height(height)) {
+                Spacer(GlanceModifier.height(3.dp))
+                entry.words.unit?.let { WidgetText(it, WidgetTextStyle.Label, OnCardSoft, column, shrink = true) }
+                entry.words.number?.let { WidgetText(it, WidgetTextStyle.Number, OnCard, column, shrink = true) }
+                Spacer(GlanceModifier.defaultWeight())
+                val left = height - NUMBER_BLOCK * scale
+                StepButton(entry, column, minOf(column, left, MAX_ROUND_STEP))
+            }
+        }
+        Spacer(GlanceModifier.height(8.dp))
+        // In from the poster's edge by as much as its corner rounds off.
+        Column(GlanceModifier.padding(start = 2.dp)) {
+            WidgetText(entry.title, WidgetTextStyle.Title, OnCard, inner - 4.dp)
+            entry.fraction?.let {
+                Spacer(GlanceModifier.height(3.dp))
+                Bar(it, inner - 4.dp)
             }
         }
     }
 }
 
-/** Nothing on the go: the app's empty-state disc, a line, and a way into the app. */
+/** Taller than wide: the poster takes the width, and the words, the step and the line sit under it. */
 @Composable
-private fun Empty(width: Dp) {
-    val context = LocalContext.current
-    val textWidth = width - EMPTY_PADDING * 2 - DISC - ROW_GAP_H
+private fun CoverCard(entry: NowWidgetEntry, size: DpSize) {
+    val scale = widgetFontScale(LocalContext.current)
+    val inner = size.width - STRIP_PADDING * 2
+    val step = if (entry.step != null) COVER_STEP else 0.dp
+    val words = maxOf(COVER_WORDS * scale, step)
+    val bar = if (entry.fraction != null) BAR_HEIGHT + 8.dp else 0.dp
+    val textWidth = inner - 8.dp - (if (entry.step != null) step + 8.dp else 0.dp)
+    Column(GlanceModifier.fillMaxSize().padding(STRIP_PADDING)) {
+        Poster(entry, inner, size.height - STRIP_PADDING * 2 - 9.dp - words - bar)
+        Spacer(GlanceModifier.height(9.dp))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = GlanceModifier.fillMaxWidth().height(words).padding(horizontal = 4.dp)
+        ) {
+            Column(GlanceModifier.defaultWeight()) {
+                WidgetText(entry.title, WidgetTextStyle.LargeTitle, OnCard, textWidth)
+                WidgetText(entry.words.line, WidgetTextStyle.Body, OnCardSoft, textWidth)
+            }
+            StepButton(entry, step, step)
+        }
+        entry.fraction?.let {
+            Spacer(GlanceModifier.height(8.dp))
+            Row(GlanceModifier.padding(horizontal = 4.dp)) { Bar(it, inner - 8.dp) }
+        }
+    }
+}
+
+/** Wide: the poster at full height, what's next as the biggest words, and the step spelled out. */
+@Composable
+private fun WideCard(entry: NowWidgetEntry, size: DpSize) {
+    val scale = widgetFontScale(LocalContext.current)
+    val height = size.height - SQUARE_PADDING * 2
+    val posterWidth = minOf(height * POSTER_ASPECT, size.width * 0.38f)
+    val textWidth = size.width - SQUARE_PADDING * 2 - posterWidth - 16.dp - 2.dp
+    val words = entry.words
+    // With less height, first the detail goes and then the line, so nothing is ever squashed.
+    val always = (WIDE_TITLE + WIDE_LEAD) * scale + (if (entry.step != null) PILL_HEIGHT + 12.dp else 0.dp)
+    val withBar = always + (if (entry.fraction != null) BAR_HEIGHT + 10.dp else 0.dp)
+    val showBar = withBar <= height
+    val showDetail = (if (showBar) withBar else always) + WIDE_DETAIL * scale <= height
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = GlanceModifier
-            .fillMaxSize()
-            .cornerRadius(ROW_CORNER)
-            .background(ImageProvider(R.drawable.widget_row_single))
-            .padding(EMPTY_PADDING)
-            .clickable(actionStartActivity(AppIntents.open(context)))
+        modifier = GlanceModifier.fillMaxSize().padding(SQUARE_PADDING)
     ) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = GlanceModifier.size(DISC).background(ImageProvider(R.drawable.widget_disc))
-        ) {
-            Image(
-                provider = ImageProvider(R.drawable.ic_bookmark),
-                contentDescription = null,
-                colorFilter = ColorFilter.tint(ColorProvider(R.color.widget_disc_icon)),
-                modifier = GlanceModifier.size(20.dp)
-            )
-        }
-        Spacer(GlanceModifier.width(ROW_GAP_H))
-        Column(GlanceModifier.defaultWeight()) {
-            WidgetText(
-                text = context.getString(R.string.widget_empty_title),
-                style = WidgetTextStyle.Title,
-                color = GlanceTheme.colors.onBackground,
-                maxWidth = textWidth,
-                describe = true
-            )
-            WidgetText(
-                text = context.getString(R.string.widget_empty),
-                style = WidgetTextStyle.Label,
-                color = GlanceTheme.colors.onSurfaceVariant,
-                maxWidth = textWidth,
-                maxLines = 3,
-                describe = true
-            )
+        Poster(entry, posterWidth, height)
+        Spacer(GlanceModifier.width(16.dp))
+        Column(GlanceModifier.width(textWidth)) {
+            if (words.number != null) {
+                WidgetText(entry.title, WidgetTextStyle.Button, OnCardSoft, textWidth)
+                WidgetText(words.line, WidgetTextStyle.Lead, OnCard, textWidth, shrink = true)
+            } else {
+                // Nothing to count, so the title is the thing to read.
+                WidgetText(words.line, WidgetTextStyle.Button, OnCardSoft, textWidth)
+                WidgetText(entry.title, WidgetTextStyle.LargeTitle, OnCard, textWidth, maxLines = 2)
+            }
+            words.detail?.takeIf { showDetail }?.let { WidgetText(it, WidgetTextStyle.Body, OnCardSoft, textWidth) }
+            entry.fraction?.takeIf { showBar }?.let {
+                Spacer(GlanceModifier.height(10.dp))
+                Bar(it, textWidth)
+            }
+            if (entry.step != null) Spacer(GlanceModifier.height(12.dp))
+            StepButton(entry, textWidth, PILL_HEIGHT, words.step)
         }
     }
 }
 
 /**
- * Small size: the poster is the widget. A dark fade at the bottom carries the title, where you
- * are and the progress bar, so the most colourful thing on screen gets all the room. The step
- * button sits in the top corner, clear of the text.
+ * The white step button: + to move on, a tick once the next step finishes the item. With [text] it
+ * spells the step out when the words fit. Draws nothing for an item with no step.
  */
 @Composable
-private fun PosterHero(entry: NowWidgetEntry) {
+private fun StepButton(entry: NowWidgetEntry, width: Dp, height: Dp, text: String? = null) {
+    val step = entry.step ?: return
     val context = LocalContext.current
-    val size = LocalSize.current
-    Box(
-        modifier = GlanceModifier
-            .fillMaxSize()
-            .cornerRadius(WIDGET_CORNER)
-            .background(GlanceTheme.colors.surfaceVariant)
-            .clickable(actionStartActivity(AppIntents.open(context, entry.itemId)))
-            .semantics { contentDescription = entry.spoken() }
-    ) {
-        entry.poster?.let {
-            Image(
-                provider = ImageProvider(it),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = GlanceModifier.fillMaxSize()
-            )
-        }
-        Image(
-            provider = ImageProvider(R.drawable.widget_poster_fade),
-            contentDescription = null,
-            contentScale = ContentScale.FillBounds,
-            modifier = GlanceModifier.fillMaxSize()
-        )
-        Column(
-            verticalAlignment = Alignment.Bottom,
-            modifier = GlanceModifier.fillMaxSize().padding(WIDGET_PADDING)
-        ) {
-            val textWidth = size.width - WIDGET_PADDING * 2
-            WidgetText(entry.title, WidgetTextStyle.PosterTitle, OnPoster, textWidth, maxLines = 2)
-            entry.label?.let { WidgetText(it, WidgetTextStyle.Label, OnPosterMuted, textWidth) }
-            entry.fraction?.let { fraction ->
-                Spacer(GlanceModifier.height(8.dp))
-                Bar(fraction, textWidth, GlanceTheme.colors.primaryContainer, OnPosterTrack)
-            }
-        }
-        if (entry.step != null) {
-            Box(contentAlignment = Alignment.TopEnd, modifier = GlanceModifier.fillMaxSize().padding(10.dp)) {
-                StepButton(entry, R.drawable.widget_step_on_poster, OnPosterStep)
-            }
-        }
-    }
-}
-
-/** One frosted row: poster, title, where you are, the bar, and the step button. */
-@Composable
-private fun ItemRow(
-    entry: NowWidgetEntry,
-    background: Int,
-    compact: Boolean,
-    rowWidth: Dp,
-    modifier: GlanceModifier
-) {
-    val context = LocalContext.current
-    val posterWidth = if (compact) COMPACT_POSTER_WIDTH else POSTER_WIDTH
-    // Glance can't measure, so the bar's fill is sized against the text column's known width.
-    val stepRoom = if (entry.step != null) ROW_GAP_H + STEP_SIZE else 0.dp
-    val textWidth = rowWidth - ROW_PAD_START - ROW_PAD_END - posterWidth - ROW_GAP_H - stepRoom
+    val shown = text?.takeIf { widgetTextWidth(context, it, WidgetTextStyle.Button) + PILL_EXTRAS <= width }
     Row(
+        horizontalAlignment = Alignment.CenterHorizontally,
         verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier
-            .fillMaxWidth()
-            .background(ImageProvider(background))
-            .padding(start = ROW_PAD_START, top = 8.dp, bottom = 8.dp, end = ROW_PAD_END)
-            .clickable(actionStartActivity(AppIntents.open(context, entry.itemId)))
-            .semantics { contentDescription = entry.spoken() }
-    ) {
-        Poster(entry, GlanceModifier.size(posterWidth, posterWidth * 1.5f))
-        Spacer(GlanceModifier.width(ROW_GAP_H))
-        Column(GlanceModifier.defaultWeight()) {
-            WidgetText(entry.title, WidgetTextStyle.Title, GlanceTheme.colors.onBackground, textWidth)
-            entry.label?.let {
-                WidgetText(it, WidgetTextStyle.Label, GlanceTheme.colors.onSurfaceVariant, textWidth)
-            }
-            entry.fraction?.let { fraction ->
-                Spacer(GlanceModifier.height(6.dp))
-                Bar(fraction, textWidth, GlanceTheme.colors.primary, Track)
-            }
-        }
-        if (entry.step != null) {
-            Spacer(GlanceModifier.width(ROW_GAP_H))
-            StepButton(entry, R.drawable.widget_step, ColorProvider(R.color.widget_step_icon))
-        }
-    }
-}
-
-/** The round step button: + to move on, a tick once the next step finishes the item. */
-@Composable
-private fun StepButton(entry: NowWidgetEntry, background: Int, tint: ColorProvider) {
-    Box(
-        contentAlignment = Alignment.Center,
         modifier = GlanceModifier
-            .size(STEP_SIZE)
-            .background(ImageProvider(background))
+            .size(width, height)
+            .cornerRadius(minOf(width, height) / 2)
+            .background(OnCard)
             .clickable(actionRunCallback<StepAction>(actionParametersOf(StepAction.ItemIdKey to entry.itemId)))
-            .semantics { contentDescription = entry.step.orEmpty() }
+            .semantics { contentDescription = step }
     ) {
         Image(
             provider = ImageProvider(if (entry.stepFinishes) R.drawable.ic_check else R.drawable.ic_add),
             contentDescription = null,
-            colorFilter = ColorFilter.tint(tint),
+            colorFilter = ColorFilter.tint(OnButton),
+            modifier = GlanceModifier.size(if (shown != null) 20.dp else 24.dp)
+        )
+        if (shown != null) {
+            Spacer(GlanceModifier.width(6.dp))
+            WidgetText(shown, WidgetTextStyle.Button, OnButton, width)
+        }
+    }
+}
+
+/** The poster, cut to its slot. With no poster, the item's icon on a faint tile. */
+@Composable
+private fun Poster(entry: NowWidgetEntry, width: Dp, height: Dp) {
+    val aspect = width / height
+    val tile = GlanceModifier.size(width, height).cornerRadius(POSTER_CORNER)
+    if (entry.poster != null) {
+        // Nearly whole posters lose a little sky rather than the name at the bottom; wide cuts keep the faces.
+        val bias = if (aspect < WIDE_CUT) 1f else FACE_BIAS
+        Image(
+            provider = ImageProvider(crop(entry.poster, aspect, bias)),
+            contentDescription = null,
+            contentScale = ContentScale.FillBounds,
+            modifier = tile
+        )
+    } else {
+        Box(contentAlignment = Alignment.Center, modifier = tile.background(Color(0x26FFFFFF))) {
+            Image(
+                provider = ImageProvider(entry.type.iconRes()),
+                contentDescription = null,
+                colorFilter = ColorFilter.tint(OnCardSoft),
+                modifier = GlanceModifier.size(minOf(28.dp, width / 2))
+            )
+        }
+    }
+}
+
+/** The app's wavy progress line. */
+@Composable
+private fun Bar(fraction: Float, width: Dp) {
+    val density = LocalContext.current.resources.displayMetrics.density
+    Image(
+        provider = ImageProvider(waveBar(fraction, width.value, BAR_HEIGHT.value, density)),
+        contentDescription = null,
+        contentScale = ContentScale.FillBounds,
+        modifier = GlanceModifier.size(width, BAR_HEIGHT)
+    )
+}
+
+/** Nothing on the go: the sunset sky, a line, and a way into the app. */
+@Composable
+private fun Empty(size: DpSize) {
+    val context = LocalContext.current
+    val wide = size.width >= WIDE_WIDTH
+    val low = size.height < SQUARE_HEIGHT
+    val modifier = GlanceModifier
+        .fillMaxSize()
+        .cornerRadius(CARD_CORNER)
+        .background(ImageProvider(R.drawable.widget_sky))
+        .padding(EMPTY_PADDING)
+        .clickable(actionStartActivity(AppIntents.open(context)))
+    val inner = size.width - EMPTY_PADDING * 2
+    if (wide || low) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = modifier) {
+            EmptyDisc()
+            Spacer(GlanceModifier.width(12.dp))
+            Column { EmptyWords(inner - DISC - 12.dp, explain = wide) }
+        }
+    } else {
+        Column(verticalAlignment = Alignment.CenterVertically, modifier = modifier) {
+            EmptyDisc()
+            Spacer(GlanceModifier.height(12.dp))
+            EmptyWords(inner, explain = true)
+        }
+    }
+}
+
+@Composable
+private fun EmptyDisc() {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = GlanceModifier.size(DISC).background(ImageProvider(R.drawable.widget_disc))
+    ) {
+        Image(
+            provider = ImageProvider(R.drawable.ic_bookmark),
+            contentDescription = null,
+            colorFilter = ColorFilter.tint(ColorProvider(R.color.widget_disc_icon)),
             modifier = GlanceModifier.size(20.dp)
         )
     }
 }
 
 @Composable
-private fun Poster(entry: NowWidgetEntry, modifier: GlanceModifier) {
-    val styled = modifier.cornerRadius(POSTER_CORNER).background(GlanceTheme.colors.surfaceVariant)
-    if (entry.poster != null) {
-        Image(
-            provider = ImageProvider(entry.poster),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = styled
+private fun EmptyWords(width: Dp, explain: Boolean) {
+    val context = LocalContext.current
+    WidgetText(
+        text = context.getString(R.string.widget_empty_title),
+        style = WidgetTextStyle.Title,
+        color = GlanceTheme.colors.onBackground,
+        maxWidth = width,
+        maxLines = 2,
+        describe = true
+    )
+    if (explain) {
+        WidgetText(
+            text = context.getString(R.string.widget_empty),
+            style = WidgetTextStyle.Label,
+            color = GlanceTheme.colors.onSurfaceVariant,
+            maxWidth = width,
+            maxLines = 3,
+            describe = true
         )
-    } else {
-        Box(styled) {}
     }
 }
 
-/** A thick, rounded progress bar; Glance's own indicator is a hairline with square ends. */
-@Composable
-private fun Bar(fraction: Float, width: Dp, fill: ColorProvider, track: ColorProvider) {
-    val done = (width * fraction.coerceIn(0f, 1f)).coerceAtLeast(BAR_HEIGHT)
-    Box(GlanceModifier.fillMaxWidth().height(BAR_HEIGHT).cornerRadius(BAR_HEIGHT / 2).background(track)) {
-        Box(GlanceModifier.width(done).height(BAR_HEIGHT).cornerRadius(BAR_HEIGHT / 2).background(fill)) {}
-    }
-}
+/** "Loki, Up next, S2 · E1, Ouroboros". */
+private fun NowWidgetEntry.spoken(context: Context) = listOfNotNull(
+    title,
+    context.getString(R.string.episode_up_next).takeIf { words.isNext },
+    words.line,
+    words.detail
+).joinToString(", ")
 
-/** The grouped-list shape for row [index] of [count]: round outside, tight between rows. */
-private fun rowBackground(index: Int, count: Int): Int = when {
-    count == 1 -> R.drawable.widget_row_single
-    index == 0 -> R.drawable.widget_row_top
-    index == count - 1 -> R.drawable.widget_row_bottom
-    else -> R.drawable.widget_row_middle
-}
+private const val POSTER_ASPECT = 2f / 3f
 
-private fun NowWidgetEntry.spoken() = listOfNotNull(title, label).joinToString(", ")
+/** From this many times taller than wide, the poster goes over the words instead of beside them. */
+private const val TALL = 1.35f
 
-/** From this width the rows get room for bigger posters and the small size stops being a poster. */
-private val WIDE_WIDTH = 220.dp
-private val WIDGET_CORNER = 28.dp
-private val WIDGET_PADDING = 12.dp
-private val HEADER_HEIGHT = 32.dp
-private val HEADER_GAP = 8.dp
-private val ROW_MIN_HEIGHT = 56.dp
-private val ROW_GAP = 2.dp
-private val ROW_GAP_H = 12.dp
-private val ROW_CORNER = 20.dp
-private val POSTER_CORNER = 8.dp
-private val POSTER_WIDTH = 36.dp
-private val COMPACT_POSTER_WIDTH = 28.dp
-private val STEP_SIZE = 40.dp
+/** A poster slot this wide for its height cuts a poster deeply. */
+private const val WIDE_CUT = 0.85f
+private const val FACE_BIAS = 0.22f
+
+private val WIDE_WIDTH = 230.dp
+private val WIDE_HEIGHT = 144.dp
+private val SQUARE_WIDTH = 160.dp
+private val SQUARE_HEIGHT = 130.dp
+private val COVER_HEIGHT = 164.dp
+private val STACK_HEIGHT = 270.dp
+private val STACK_ROW = 102.dp
+private val STACK_GAP = 6.dp
+
+private val CARD_CORNER = 28.dp
+private val POSTER_CORNER = 17.dp
+private val STRIP_PADDING = 10.dp
+private val SQUARE_PADDING = 12.dp
+private val EMPTY_PADDING = 16.dp
+private val GAP = 11.dp
 private val DISC = 44.dp
-private val EMPTY_PADDING = 12.dp
 
-/** Kept free beside the heading for the count pill. */
-private val COUNT_ROOM = 40.dp
-private val BAR_HEIGHT = 6.dp
-private val ROW_PAD_START = 8.dp
-private val ROW_PAD_END = 10.dp
+private val SMALL_STEP = 40.dp
+private val STRIP_STEP = 48.dp
+private val STRIP_STEP_GAP = 14.dp
+private val COVER_STEP = 44.dp
+private val MAX_ROUND_STEP = 64.dp
+private val PILL_HEIGHT = 46.dp
+
+/** The pill's icon, gap and side padding around its words. */
+private val PILL_EXTRAS = 50.dp
+
+/** Tall enough for the wave. */
+private val BAR_HEIGHT = 14.dp
+private val STRIP_BAR_HEIGHT = 84.dp
+private val DETAIL_ROOM = 48.dp
+
+// Text heights at the normal font size; Glance can't measure, so the poster is sized around these.
+private val TITLE_LINE = 23.dp
+private val NUMBER_BLOCK = 66.dp
+private val COVER_WORDS = 43.dp
+private val WIDE_TITLE = 18.dp
+private val WIDE_LEAD = 43.dp
+private val WIDE_DETAIL = 17.dp

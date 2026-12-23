@@ -1,117 +1,88 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- What the widget picker shows: the widget's shape with stand-in rows, no real data. -->
+<!-- What the widget picker shows: the two by two card with a stand-in poster, no real data. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/widget_sky"
+    android:background="@drawable/widget_preview_card"
     android:orientation="vertical"
-    android:padding="12dp">
+    android:padding="12dp"
+    tools:ignore="ContentDescription">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="horizontal">
+
+        <ImageView
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="3"
+            android:scaleType="fitStart"
+            android:src="@drawable/widget_preview_poster" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginStart="10dp"
+            android:layout_weight="2"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:maxLines="1"
+                android:text="@string/widget_preview_season"
+                android:textColor="#E0FFFFFF"
+                android:textSize="12sp" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:maxLines="1"
+                android:text="@string/widget_preview_episode"
+                android:textColor="#FFFFFFFF"
+                android:textSize="26sp"
+                android:textStyle="bold" />
+
+            <ImageView
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="@drawable/widget_preview_step"
+                android:scaleType="center"
+                android:src="@drawable/widget_preview_plus" />
+        </LinearLayout>
+    </LinearLayout>
 
     <TextView
         android:layout_width="wrap_content"
-        android:layout_height="32dp"
-        android:layout_marginBottom="8dp"
-        android:gravity="center_vertical"
-        android:text="@string/widget_now"
-        android:textColor="@color/widget_on_sky"
-        android:textSize="22sp"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:maxLines="1"
+        android:text="@string/app_name"
+        android:textColor="#FFFFFFFF"
+        android:textSize="16sp"
         android:textStyle="bold" />
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:background="@drawable/widget_row_top"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingStart="8dp"
-        android:paddingEnd="10dp">
+        android:layout_height="5dp"
+        android:layout_marginTop="6dp"
+        android:orientation="horizontal">
 
         <FrameLayout
-            android:layout_width="32dp"
-            android:layout_height="48dp"
-            android:background="@drawable/widget_preview_poster" />
-
-        <LinearLayout
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="12dp"
-            android:layout_weight="1"
-            android:orientation="vertical">
-
-            <FrameLayout
-                android:layout_width="match_parent"
-                android:layout_height="8dp"
-                android:background="@drawable/widget_preview_track" />
-
-            <FrameLayout
-                android:layout_width="48dp"
-                android:layout_height="6dp"
-                android:layout_marginTop="6dp"
-                android:background="@drawable/widget_preview_track" />
-
-            <FrameLayout
-                android:layout_width="match_parent"
-                android:layout_height="4dp"
-                android:layout_marginTop="8dp"
-                android:background="@drawable/widget_preview_poster" />
-        </LinearLayout>
+            android:layout_height="match_parent"
+            android:layout_weight="2"
+            android:background="@drawable/widget_preview_line" />
 
         <FrameLayout
-            android:layout_width="32dp"
-            android:layout_height="32dp"
-            android:layout_marginStart="12dp"
-            android:background="@drawable/widget_step" />
-    </LinearLayout>
-
-    <Space
-        android:layout_width="match_parent"
-        android:layout_height="2dp" />
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:background="@drawable/widget_row_bottom"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingStart="8dp"
-        android:paddingEnd="10dp">
-
-        <FrameLayout
-            android:layout_width="32dp"
-            android:layout_height="48dp"
-            android:background="@drawable/widget_preview_poster" />
-
-        <LinearLayout
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="12dp"
-            android:layout_weight="1"
-            android:orientation="vertical">
-
-            <FrameLayout
-                android:layout_width="match_parent"
-                android:layout_height="8dp"
-                android:background="@drawable/widget_preview_track" />
-
-            <FrameLayout
-                android:layout_width="48dp"
-                android:layout_height="6dp"
-                android:layout_marginTop="6dp"
-                android:background="@drawable/widget_preview_track" />
-
-            <FrameLayout
-                android:layout_width="match_parent"
-                android:layout_height="4dp"
-                android:layout_marginTop="8dp"
-                android:background="@drawable/widget_preview_poster" />
-        </LinearLayout>
-
-        <FrameLayout
-            android:layout_width="32dp"
-            android:layout_height="32dp"
-            android:layout_marginStart="12dp"
-            android:background="@drawable/widget_step" />
+            android:layout_height="match_parent"
+            android:layout_marginStart="6dp"
+            android:layout_weight="3"
+            android:background="@drawable/widget_preview_track" />
     </LinearLayout>
 </LinearLayout>

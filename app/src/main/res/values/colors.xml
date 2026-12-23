@@ -8,11 +8,6 @@
     <color name="shortcut_disc">#FFFFDBC9</color>
     <!-- The dark sky behind the launcher icon, which the sun's glow fades out to. -->
     <color name="launcher_sky">#FF38144C</color>
-    <!-- Widget rows: frosted over the sky, so the sunset shows through at the edges. -->
-    <color name="widget_row">#C7FFFFFF</color>
-    <color name="widget_step">#FFB33F0C</color>
-    <color name="widget_step_icon">#FFFFFFFF</color>
     <color name="widget_disc">#FFFFDBC9</color>
     <color name="widget_disc_icon">#FF4A1500</color>
-    <color name="widget_on_sky">#FF25150F</color>
 </resources>

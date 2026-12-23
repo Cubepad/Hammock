@@ -227,6 +227,18 @@ class ProgressRepository @Inject constructor(
         next
     }
 
+    /**
+     * The episode [advanceEpisode] would mark next, or null when every known one is watched. It has
+     * no title or date when the show's episodes haven't been saved yet.
+     */
+    suspend fun upNext(itemId: Long): TvEpisode? {
+        val episodes = episodeDao.get(itemId)
+        val current = progressDao.get(itemId)?.lastEpisode()
+        val next = ProgressRules.nextEpisode(episodes.map { EpisodeRef(it.season, it.episode) }, current) ?: return null
+        return episodes.firstOrNull { it.season == next.season && it.episode == next.episode }?.toDomain()
+            ?: TvEpisode(itemId, next.season, next.episode, title = null, airDate = null, watched = false)
+    }
+
     /** Toggles one episode; the position becomes the latest watched episode. */
     suspend fun setEpisodeWatched(itemId: Long, season: Int, episode: Int, watched: Boolean) {
         db.withTransaction {

@@ -1,5 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
-<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <solid android:color="@color/hammock_tangerine" />
-    <corners android:radius="10dp" />
-</shape>
+<!-- A stand-in poster: the app icon's sun over its folds of cloth. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="88dp"
+    android:height="132dp"
+    android:viewportWidth="88"
+    android:viewportHeight="132">
+    <path
+        android:fillColor="#FF38144C"
+        android:pathData="M17,0H71A17,17 0,0 1,88 17V115A17,17 0,0 1,71 132H17A17,17 0,0 1,0 115V17A17,17 0,0 1,17 0Z" />
+    <path
+        android:fillColor="#FFFFD68C"
+        android:pathData="M44,34a22,22 0,1 0,0.01 0Z" />
+    <path
+        android:fillColor="#FFFFA64D"
+        android:pathData="M0,58Q44,86 88,58V115A17,17 0,0 1,71 132H17A17,17 0,0 1,0 115Z" />
+    <path
+        android:fillColor="#FFEC5C39"
+        android:pathData="M0,74Q44,106 88,74V115A17,17 0,0 1,71 132H17A17,17 0,0 1,0 115Z" />
+    <path
+        android:fillColor="#FFA12E56"
+        android:pathData="M0,92Q44,128 88,92V115A17,17 0,0 1,71 132H17A17,17 0,0 1,0 115Z" />
+</vector>

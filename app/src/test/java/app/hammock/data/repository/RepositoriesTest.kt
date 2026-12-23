@@ -9,6 +9,7 @@ import app.hammock.domain.model.MediaType
 import app.hammock.domain.model.SeasonInfo
 import app.hammock.domain.model.Source
 import app.hammock.domain.model.Status
+import app.hammock.domain.model.TvEpisode
 import app.hammock.domain.rules.EpisodeRef
 import app.hammock.testutil.FakeIgdb
 import app.hammock.testutil.FakeOpenLibrary
@@ -345,6 +346,20 @@ class RepositoriesTest {
         val p = requireNotNull(progress.observeProgress(id).first())
         assertEquals(2 to 1, p.season to p.episode)
         assertEquals(4, progress.observeEpisodes(id).first().count { it.watched })
+    }
+
+    @Test
+    fun upNextIsTheEpisodeTheStepWouldMark() = runTest {
+        val id = addShow()
+        // Nothing saved yet: the first episode, with no name.
+        assertEquals(TvEpisode(id, 1, 1, null, null, false), progress.upNext(id))
+        progress.syncShow(id)
+        progress.markWatchedThrough(id, 1, 3)
+        val next = requireNotNull(progress.upNext(id))
+        assertEquals(EpisodeRef(2, 1), EpisodeRef(next.season, next.episode))
+        assertEquals(progress.advanceEpisode(id), EpisodeRef(next.season, next.episode))
+        progress.markWatchedThrough(id, 2, 2)
+        assertNull(progress.upNext(id))
     }
 
     @Test
