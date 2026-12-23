@@ -400,5 +400,13 @@ Checks: 271 tests pass (11 new), with ktlint and the debug build. Seen on the em
 - **Settings, Colour theme.** Under System, Light and Dark there is now a grid of themes: Hammock's own sunset (still the default, unchanged), eight ready-made ones, the wallpaper's colours, and the user's own. It replaces the old "Wallpaper colours" switch; anyone who had that on keeps wallpaper colours.
 - **Create a theme.** Three sliders (colour, vibrancy, accent), a dice button that rolls a theme and glides the sliders to it, and a small Hammock Home in light and dark as the preview. The name follows the colour until it is typed over. A custom theme can be changed or deleted by holding it, or with the pencil while it is in use.
 - **How it works.** A theme is three numbers (`ThemeRecipe`). `recipeColors` turns them into a full light or dark scheme, sky and media chips, at fixed tones so text stays readable. Themes are saved with the other settings on the phone; no database change and no new library.
-- **Not themed:** the home screen widget, notifications, the app icon and the year-in-review share picture keep Hammock's own colours. Themes are not part of the library backup.
+- **Not themed:** notifications, the app icon and the year-in-review share picture keep Hammock's own colours. (The widget and the library backup followed in Round 28.)
 - **Checks.** `ColorContrastTest` covers every ready-made theme and 216 made-up ones, in light and dark, on cards, chips and sky. Saving, changing, deleting, damaged data and the old wallpaper switch have tests too.
+
+## Round 28: your own library in search, hold menus, themes in the export
+
+- **Search finds your own titles.** An "In your library" section comes first, at every letter and without a connection. It matches titles, authors, studios and networks, and notes (the row quotes the note). Online results follow, without repeating those titles. With a console filter on, only online results show, because the library doesn't store which consoles a game is on.
+- **Hold a title for quick actions.** On Home, the shelves, lists, History and your own search results: start, finish, move back to Want to, drop, save to lists or remove. Each one offers Undo. In a list's own order, a hold still picks a poster up to move it; letting go without moving it opens the menu.
+- **Themes in the library export.** The file now carries the themes you made and the one in use. Importing adds them and never replaces a theme already there; it only changes the app's colours if they are still Hammock's own. Older files import as before, and the file version is unchanged because the new parts are optional.
+- **The widget follows the colour theme**, in light and dark: its empty state, the words on its button, and cards with no poster colour.
+- **Checks.** New tests cover the library matching, search offline and before the online search runs, the hold menu and its Undo, and themes through export and import.

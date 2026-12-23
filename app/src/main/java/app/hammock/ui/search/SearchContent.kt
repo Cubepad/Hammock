@@ -1,5 +1,6 @@
 package app.hammock.ui.search
 
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -46,10 +47,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -61,14 +60,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -80,14 +78,11 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -96,7 +91,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.hammock.R
-import app.hammock.data.remote.ImageUrls
 import app.hammock.domain.model.GamePlatform
 import app.hammock.domain.model.MediaType
 import app.hammock.domain.model.Source
@@ -113,12 +107,13 @@ import app.hammock.ui.components.MediaTypeChip
 import app.hammock.ui.components.MessageState
 import app.hammock.ui.components.OnFeature
 import app.hammock.ui.components.Pill
-import app.hammock.ui.components.PosterImage
 import app.hammock.ui.components.SectionHeader
+import app.hammock.ui.components.WithItemMenu
 import app.hammock.ui.components.featureHeight
 import app.hammock.ui.components.groupedShape
+import app.hammock.ui.components.holdable
 import app.hammock.ui.components.nameRes
-import app.hammock.ui.components.rememberPosterSeed
+import app.hammock.ui.detail.verbRes
 import app.hammock.ui.motion.entrance
 import app.hammock.ui.motion.hammockSpring
 import app.hammock.ui.motion.reduceMotion
@@ -284,6 +279,11 @@ fun SearchResultsContent(
     onChooseLists: (ResultRow) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    // With something of yours to show, the list stays: it says below it how the rest is going.
+    if (state.mine.isNotEmpty()) {
+        ResultsList(state, queryText, onRetry, onAdd, onOpen, onChooseLists, modifier)
+        return
+    }
     when (state.phase) {
         SearchPhase.Idle -> Unit
 
@@ -323,7 +323,7 @@ fun SearchResultsContent(
                     .semantics { contentDescription = label }
             )
         } else {
-            ResultsList(state, onRetry, onAdd, onOpen, onChooseLists, modifier)
+            ResultsList(state, queryText, onRetry, onAdd, onOpen, onChooseLists, modifier)
         }
     }
 }
@@ -332,6 +332,7 @@ fun SearchResultsContent(
 @Composable
 private fun ResultsList(
     state: SearchUiState,
+    queryText: String,
     onRetry: () -> Unit,
     onAdd: (ResultRow, Status) -> Unit,
     onOpen: (ResultRow) -> Unit,
@@ -349,8 +350,11 @@ private fun ResultsList(
             focusManager.clearFocus()
         }
     }
-    val top = state.rows.first()
+    val top = state.rows.firstOrNull()
     val rest = state.rows.drop(1)
+    val label = stringResource(R.string.search_loading)
+    var showAll by rememberSaveable(queryText) { mutableStateOf(false) }
+    val mine = if (showAll) state.mine else state.mine.take(MINE_SHOWN)
     LazyColumn(
         state = listState,
         modifier = modifier
@@ -365,13 +369,68 @@ private fun ResultsList(
             bottom = spacing.section + LocalFloatingBarInset.current
         )
     ) {
+        // The list holds on to whatever is at its top, so this stays there while sections come and go below.
+        item(key = "start", contentType = "start") { Spacer(Modifier.height(1.dp)) }
+        if (mine.isNotEmpty()) {
+            item(key = "mine-heading", contentType = "heading") {
+                SectionHeader(
+                    stringResource(R.string.search_in_library),
+                    Modifier.padding(bottom = spacing.sm - GroupedGap),
+                    count = state.mine.size.takeIf { it > 1 }
+                )
+            }
+            itemsIndexed(mine, key = { _, hit ->
+                "mine-${hit.item.id}"
+            }, contentType = { _, _ -> "mine" }) { index, hit ->
+                LibraryHitRow(
+                    hit,
+                    showType = state.mixedTypes,
+                    shape = groupedShape(index, mine.size),
+                    onOpen = { onOpen(hit.row) },
+                    modifier = Modifier.animateItem()
+                )
+            }
+            if (mine.size < state.mine.size) {
+                item(key = "mine-more", contentType = "more") {
+                    TextButton(onClick = { showAll = true }) {
+                        Text(stringResource(R.string.search_show_all, state.mine.size))
+                    }
+                }
+            }
+        }
+        val gap = if (mine.isNotEmpty()) spacing.section else 0.dp
+        if (state.phase == SearchPhase.Offline) {
+            item(key = "offline", contentType = "notices") {
+                OfflineCard(onRetry, Modifier.padding(top = spacing.gutter))
+            }
+        }
         if (state.notices.isNotEmpty()) {
-            item(key = "notices", contentType = "notices") { NoticeList(state.notices, onRetry) }
+            item(key = "notices", contentType = "notices") {
+                NoticeList(
+                    state.notices,
+                    onRetry,
+                    Modifier.padding(top = if (mine.isNotEmpty()) spacing.gutter else 0.dp)
+                )
+            }
+        }
+        if (top == null) {
+            if (state.phase == SearchPhase.Loading) {
+                item(key = "looking", contentType = "looking") {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = spacing.section)
+                            .semantics { contentDescription = label }
+                    ) { LoadingIndicator() }
+                }
+            }
+            return@LazyColumn
         }
         item(key = "top-heading", contentType = "heading") {
             SectionHeader(
                 stringResource(R.string.search_top_result),
-                Modifier.padding(top = if (state.notices.isNotEmpty()) spacing.gutter else 0.dp)
+                Modifier.padding(top = if (state.notices.isNotEmpty()) spacing.gutter else gap)
             ) {
                 // Still looking: a few more results may join the list.
                 AnimatedVisibility(state.phase == SearchPhase.Loading, enter = fadeIn(), exit = fadeOut()) {
@@ -417,6 +476,47 @@ private fun ResultsList(
 }
 
 private fun rowKey(row: ResultRow) = row.key.id
+
+/** One of your own titles: where it stands, and the bit of your note that matched, if that's why it's here. */
+@Composable
+private fun LibraryHitRow(
+    hit: LibraryHit,
+    showType: Boolean,
+    shape: Shape,
+    onOpen: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val item = hit.item
+    val status = stringResource(
+        if (item.status == Status.WANT) R.string.status_want else item.status.verbRes(item.type)
+    )
+    WithItemMenu(item, modifier) { onHold ->
+        MediaRowCard(
+            source = item.source,
+            imageRef = item.imageRef,
+            type = item.type,
+            title = item.title,
+            meta = listOfNotNull(status, item.year?.toString(), item.subtitle).joinToString(", "),
+            supporting = hit.note?.let { stringResource(R.string.search_your_note, it) },
+            shape = shape,
+            modifier = Modifier
+                .holdable(onOpen, onHold, pressedScale = 0.97f)
+                .testTag(SearchTestTags.mine(item.id)),
+            extra = { if (showType) MediaTypeChip(item.type) }
+        )
+    }
+}
+
+/** Under your own titles when there's no connection: the rest of the search has to wait. */
+@Composable
+private fun OfflineCard(onRetry: () -> Unit, modifier: Modifier = Modifier) = MessageCard(
+    R.drawable.ic_cloud_off,
+    stringResource(R.string.search_offline_mine),
+    onRetry,
+    modifier
+)
+
+private const val MINE_SHOWN = 4
 
 /** "2024, Denis Villeneuve": the year and the source's subtitle, when there are any. */
 private fun ResultRow.metaLine(): String? =
@@ -784,7 +884,6 @@ private fun NoticeList(notices: List<SourceNotice>, onRetry: () -> Unit, modifie
 /** A source that couldn't answer, as a plain card with a way to try again. */
 @Composable
 internal fun NoticeCard(notice: SourceNotice, onRetry: () -> Unit, modifier: Modifier = Modifier) {
-    val spacing = HammockTheme.spacing
     val source = stringResource(notice.source.nameRes())
     val (icon, text) = when (notice.kind) {
         NoticeKind.OFFLINE -> R.drawable.ic_cloud_off to stringResource(R.string.notice_offline, source)
@@ -792,6 +891,12 @@ internal fun NoticeCard(notice: SourceNotice, onRetry: () -> Unit, modifier: Mod
         NoticeKind.NOT_SET_UP -> R.drawable.ic_key to stringResource(R.string.notice_not_set_up, source)
         NoticeKind.UNAVAILABLE -> R.drawable.ic_error to stringResource(R.string.notice_unavailable, source)
     }
+    MessageCard(icon, text, onRetry.takeIf { notice.kind != NoticeKind.NOT_SET_UP }, modifier)
+}
+
+@Composable
+private fun MessageCard(@DrawableRes icon: Int, text: String, onRetry: (() -> Unit)?, modifier: Modifier = Modifier) {
+    val spacing = HammockTheme.spacing
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
@@ -808,7 +913,7 @@ internal fun NoticeCard(notice: SourceNotice, onRetry: () -> Unit, modifier: Mod
                 .weight(1f)
                 .padding(horizontal = spacing.md)
         )
-        if (notice.kind != NoticeKind.NOT_SET_UP) {
+        if (onRetry != null) {
             TextButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
         }
     }
@@ -822,6 +927,7 @@ object SearchTestTags {
     const val ADD = "search-add"
     const val IN_LIBRARY = "search-in-library"
     fun row(source: Source, externalId: String) = "search-row-$source-$externalId"
+    fun mine(id: Long) = "search-mine-$id"
 }
 
 /**

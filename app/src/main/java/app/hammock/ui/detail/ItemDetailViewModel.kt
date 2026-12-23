@@ -23,8 +23,8 @@ import app.hammock.domain.rules.ProgressRules
 import app.hammock.domain.rules.ReleaseRules
 import app.hammock.ui.common.AppMessage
 import app.hammock.ui.common.AppMessenger
+import app.hammock.ui.common.ItemListPicker
 import app.hammock.ui.common.UndoableActions
-import app.hammock.ui.search.ListChoice
 import app.hammock.ui.search.ListPickerState
 import app.hammock.ui.search.toggle
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -98,7 +98,7 @@ class ItemDetailViewModel @Inject constructor(
 
     private val undoable = UndoableActions(progressRepository, messenger)
     private val sync = MutableStateFlow(EpisodeSync.IDLE)
-    private val picker = MutableStateFlow<ListPickerState?>(null)
+    private val picker = ItemListPicker(lists, messenger)
     private val events = Channel<DetailEvent>(Channel.BUFFERED)
     val eventFlow: Flow<DetailEvent> = events.receiveAsFlow()
 
@@ -128,7 +128,7 @@ class ItemDetailViewModel @Inject constructor(
     val uiState: StateFlow<ItemDetailUiState> = combine(
         content,
         sync,
-        picker,
+        picker.state,
         settings.episodeStills,
         stills
     ) { state, syncState, pickerState, showStills, stills ->
@@ -257,50 +257,15 @@ class ItemDetailViewModel @Inject constructor(
         media.setFinishedAt(itemId, at)
     }
 
-    fun openListPicker() = launch {
-        lists.ensureDefaultList()
-        val all = lists.observeLists().first()
-        val checked = lists.listIdsForItem(itemId)
-        picker.value = ListPickerState(
-            title = uiState.value.item?.title.orEmpty(),
-            metadata = null,
-            itemId = itemId,
-            choices = all.map { ListChoice(it.id, it.name, it.id in checked) }
-        )
-    }
+    fun openListPicker() = launch { picker.open(itemId, uiState.value.item?.title.orEmpty()) }
 
-    fun toggleList(listId: Long) = picker.update { it?.toggle(listId) }
+    fun toggleList(listId: Long) = picker.toggle(listId)
 
-    fun createList(name: String) {
-        if (name.isBlank()) return
-        launch {
-            val id = lists.createList(name)
-            picker.update { it?.copy(choices = it.choices + ListChoice(id, name.trim(), checked = true)) }
-        }
-    }
+    fun createList(name: String) = launch { picker.createList(name) }
 
-    fun saveListPicker() {
-        val state = picker.value ?: return
-        picker.value = null
-        launch {
-            val before = lists.listIdsForItem(itemId)
-            val selected = state.choices.filter { it.checked }.map { it.id }.toSet()
-            if (selected == before) return@launch
-            lists.setItemLists(itemId, selected)
-            messenger.post(
-                AppMessage.Done(
-                    text = {
-                        it.resources.getQuantityString(R.plurals.search_saved_to_lists, selected.size, selected.size)
-                    },
-                    undo = { lists.setItemLists(itemId, before) }
-                )
-            )
-        }
-    }
+    fun saveListPicker() = launch { picker.save() }
 
-    fun dismissListPicker() {
-        picker.value = null
-    }
+    fun dismissListPicker() = picker.dismiss()
 
     fun refresh() = launch { media.refresh(itemId, force = true) }
 

@@ -13,12 +13,14 @@ import app.hammock.data.repository.ListRepository
 import app.hammock.data.repository.MediaRepository
 import app.hammock.data.repository.RecentSearchStore
 import app.hammock.data.repository.SearchResults
+import app.hammock.di.WorkDispatcher
 import app.hammock.domain.model.GamePlatform
 import app.hammock.domain.model.MediaKey
 import app.hammock.domain.model.MediaMetadata
 import app.hammock.domain.model.MediaType
 import app.hammock.domain.model.Source
 import app.hammock.domain.model.Status
+import app.hammock.domain.rules.LibraryRules
 import app.hammock.domain.rules.ShareRules
 import app.hammock.domain.rules.SharedTitle
 import app.hammock.ui.common.AppMessage
@@ -27,6 +29,7 @@ import app.hammock.ui.common.SecondaryAction
 import app.hammock.ui.detail.verbRes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
@@ -40,6 +43,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -64,7 +68,8 @@ class SearchViewModel @Inject constructor(
     private val media: MediaRepository,
     private val lists: ListRepository,
     private val recent: RecentSearchStore,
-    private val messenger: AppMessenger
+    private val messenger: AppMessenger,
+    @WorkDispatcher private val work: CoroutineDispatcher
 ) : ViewModel() {
 
     val type: MediaType? = savedStateHandle.get<String>(TYPE_KEY)?.let(MediaType::valueOf)
@@ -85,9 +90,11 @@ class SearchViewModel @Inject constructor(
     /** Set when another app shared the title being looked for, to put its best match first. */
     private var shared: SharedTitle? = null
 
-    private val normalizedQuery: Flow<String> = snapshotFlow { query.text.toString() }
+    private val typed: Flow<String> = snapshotFlow { query.text.toString() }
         .map { it.trim() }
         .distinctUntilChanged()
+
+    private val normalizedQuery: Flow<String> = typed
         // Wait for a pause in typing; clearing the field takes effect at once.
         .debounce { if (it.length < MIN_QUERY_LENGTH) 0L else DEBOUNCE_MS }
 
@@ -107,6 +114,25 @@ class SearchViewModel @Inject constructor(
             }
         }
 
+    /**
+     * What you already have that matches, at every letter: it's all on the phone. Only things saved
+     * before this search count, so a result you add ticks where it is instead of jumping up here.
+     */
+    private val mine: Flow<List<LibraryHit>> = typed
+        .flatMapLatest { q ->
+            if (q.length < MIN_QUERY_LENGTH) {
+                flowOf(emptyList())
+            } else {
+                var before: Set<Long>? = null
+                media.observeLibrary().map { items ->
+                    val known = before ?: items.map { it.id }.toSet().also { before = it }
+                    LibraryRules.search(items.filter { it.type in types && it.id in known }, q)
+                        .map { LibraryHit(it.item, it.note) }
+                }
+            }
+        }
+        .flowOn(work)
+
     val uiState: StateFlow<SearchUiState> = combine(
         run,
         media.observeLibraryKeys(),
@@ -118,6 +144,10 @@ class SearchViewModel @Inject constructor(
     }.combine(platforms) { state, on ->
         // Narrows what's already on screen at once, while the full answer is on its way.
         state.copy(platforms = on, rows = state.rows.filter { it.isOn(on) })
+    }.combine(mine) { state, mine ->
+        // The library doesn't know what a game is out on, so picking consoles leaves it out. A share
+        // looks for one title, and has its own way of putting that first.
+        if (state.platforms.isEmpty() && shared == null) state.with(mine) else state
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), SearchUiState())
 
     fun clearQuery() = query.clearText()
@@ -303,6 +333,22 @@ class SearchViewModel @Inject constructor(
                 )
             }
     }
+}
+
+/** Puts [mine] with the rest: each title shows once, and there's something to show from the first letters. */
+private fun SearchUiState.with(mine: List<LibraryHit>): SearchUiState {
+    if (mine.isEmpty()) return this
+    val shown = mine.map { it.item.key }.toSet()
+    return copy(
+        mine = mine,
+        rows = rows.filter { it.key !in shown },
+        phase = when (phase) {
+            // The search itself waits for a pause in typing.
+            SearchPhase.Idle -> SearchPhase.Loading
+
+            else -> phase
+        }
+    )
 }
 
 private fun ResultRow.isOn(platforms: Set<GamePlatform>) =

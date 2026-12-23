@@ -71,6 +71,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewModelScope
@@ -91,6 +92,9 @@ import app.hammock.domain.model.MediaType
 import app.hammock.ui.calendar.CalendarRoute
 import app.hammock.ui.common.AppMessage
 import app.hammock.ui.common.AppMessenger
+import app.hammock.ui.common.ItemMenuViewModel
+import app.hammock.ui.components.ListPickerSheet
+import app.hammock.ui.components.LocalItemActions
 import app.hammock.ui.detail.ItemDetailRoute
 import app.hammock.ui.detail.TitleExtrasUi
 import app.hammock.ui.detail.TitleRoute
@@ -243,8 +247,19 @@ class AppViewModel @Inject constructor(private val messenger: AppMessenger, priv
 fun HammockApp(
     modifier: Modifier = Modifier,
     arrival: Arrival? = null,
-    appViewModel: AppViewModel = hiltViewModel()
+    appViewModel: AppViewModel = hiltViewModel(),
+    itemMenu: ItemMenuViewModel = hiltViewModel()
 ) {
+    val listPicker by itemMenu.listPicker.collectAsStateWithLifecycle()
+    listPicker?.let {
+        ListPickerSheet(
+            state = it,
+            onToggle = itemMenu::toggleList,
+            onCreateList = itemMenu::createList,
+            onSave = itemMenu::saveLists,
+            onDismiss = itemMenu::dismissLists
+        )
+    }
     val navController = rememberNavController()
     // Opened from a notification or the widget: show that item, with Home behind it for back.
     LaunchedEffect(arrival) {
@@ -303,7 +318,10 @@ fun HammockApp(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        CompositionLocalProvider(LocalFloatingBarInset provides barInset) {
+        CompositionLocalProvider(
+            LocalFloatingBarInset provides barInset,
+            LocalItemActions provides itemMenu.actions
+        ) {
             Box(Modifier.fillMaxSize()) {
                 NavHost(
                     navController = navController,

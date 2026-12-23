@@ -9,11 +9,13 @@ import app.hammock.data.local.ProgressEntity
 import app.hammock.data.local.TvEpisodeEntity
 import app.hammock.data.repository.ListRepository
 import app.hammock.data.repository.ListSettingsRepository
+import app.hammock.data.repository.SettingsRepository
 import app.hammock.di.WorkDispatcher
 import java.time.Clock
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
 /** Exports the whole library to a [HammockBackup] and replaces it with one. */
@@ -22,13 +24,19 @@ class BackupRepository @Inject constructor(
     private val db: HammockDatabase,
     private val lists: ListRepository,
     private val listSettings: ListSettingsRepository,
+    private val settings: SettingsRepository,
     private val clock: Clock,
     @WorkDispatcher private val work: CoroutineDispatcher
 ) {
     private val dao get() = db.backupDao()
 
     /** Everything, read in one transaction so the file is a consistent picture. */
-    suspend fun snapshot(): HammockBackup = db.withTransaction {
+    suspend fun snapshot(): HammockBackup {
+        val look = settings.settings.first()
+        return library().copy(themes = look.customThemes, colours = look.colours.key)
+    }
+
+    private suspend fun library(): HammockBackup = db.withTransaction {
         val entries = dao.listItems().groupBy { it.listId }
         HammockBackup(
             exportedAt = clock.instant(),
@@ -46,7 +54,8 @@ class BackupRepository @Inject constructor(
 
     /**
      * Replaces the library with [backup] in one transaction: if anything fails, nothing changes.
-     * Afterwards there is always a default list, and old lists' view settings are forgotten.
+     * Afterwards there is always a default list, and old lists' view settings are forgotten. Colour
+     * themes are added to the ones already here, never replaced.
      */
     suspend fun replaceWith(backup: HammockBackup) {
         val oldListIds = db.withTransaction {
@@ -67,6 +76,7 @@ class BackupRepository @Inject constructor(
         }
         lists.ensureDefaultList()
         oldListIds.forEach { listSettings.clear(it) }
+        settings.addThemes(backup.themes, backup.colours)
     }
 }
 

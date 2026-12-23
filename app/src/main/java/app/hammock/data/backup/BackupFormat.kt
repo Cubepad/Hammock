@@ -1,5 +1,6 @@
 package app.hammock.data.backup
 
+import app.hammock.domain.model.CustomTheme
 import app.hammock.domain.model.MediaType
 import app.hammock.domain.model.Source
 import app.hammock.domain.model.Status
@@ -14,10 +15,12 @@ import kotlinx.serialization.encoding.Encoder
 
 /**
  * The export file, version 1. Everything the user made: library items with their status, dates,
- * ratings and notes; lists and what's on them; progress; and TV episodes with what's watched.
+ * ratings and notes; lists and what's on them; progress; TV episodes with what's watched; and
+ * the colour themes they made.
  * Images are references at the source (as in the database), never image data or full URLs.
  *
- * Changing this shape means a new [version]; import reads every version up to the current one.
+ * Changing this shape means a new [version]; import reads every version up to the current one. A new
+ * optional part, like [themes], doesn't: an older app just leaves it out.
  */
 @Serializable
 data class HammockBackup(
@@ -27,7 +30,11 @@ data class HammockBackup(
     val items: List<BackupItem> = emptyList(),
     val lists: List<BackupList> = emptyList(),
     val progress: List<BackupProgress> = emptyList(),
-    val episodes: List<BackupEpisode> = emptyList()
+    val episodes: List<BackupEpisode> = emptyList(),
+    /** Colour themes the user made. Files from before there were any don't have this or [colours]. */
+    val themes: List<CustomTheme> = emptyList(),
+    /** The colour theme in use, as [app.hammock.domain.model.ColourTheme.key]. */
+    val colours: String? = null
 ) {
     companion object {
         const val FORMAT = "hammock-backup"

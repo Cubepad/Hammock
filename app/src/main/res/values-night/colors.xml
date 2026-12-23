@@ -1,6 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="window_background">#FF1A110F</color>
-    <color name="widget_disc">#FF7E2E08</color>
-    <color name="widget_disc_icon">#FFFFDBC9</color>
 </resources>

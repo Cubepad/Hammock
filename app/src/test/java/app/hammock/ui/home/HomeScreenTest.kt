@@ -88,7 +88,7 @@ class HomeScreenTest {
                 lists,
                 Dispatchers.Main
             )
-        val searchVm = SearchViewModel(handle, media, lists, FakeRecentSearches(), AppMessenger())
+        val searchVm = SearchViewModel(handle, media, lists, FakeRecentSearches(), AppMessenger(), Dispatchers.Main)
         val snackbar = SnackbarHostState()
         compose.setContent {
             HammockTheme {

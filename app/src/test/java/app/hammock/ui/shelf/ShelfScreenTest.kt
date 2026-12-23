@@ -79,7 +79,7 @@ class ShelfScreenTest {
                 SettingsRepository(InMemoryDataStore(emptyPreferences())),
                 Dispatchers.Main
             )
-        searchVm = SearchViewModel(handle, media, lists, FakeRecentSearches(), AppMessenger())
+        searchVm = SearchViewModel(handle, media, lists, FakeRecentSearches(), AppMessenger(), Dispatchers.Main)
         val snackbar = SnackbarHostState()
         compose.setContent {
             HammockTheme {

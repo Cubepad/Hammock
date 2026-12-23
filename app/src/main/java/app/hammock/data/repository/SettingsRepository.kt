@@ -12,6 +12,7 @@ import app.hammock.domain.model.CustomTheme
 import app.hammock.domain.model.MediaType
 import app.hammock.domain.model.ThemeMode
 import app.hammock.domain.model.WaitingSort
+import app.hammock.domain.rules.ThemeRules
 import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -56,6 +57,25 @@ class SettingsRepository @Inject constructor(@SettingsDataStore private val data
             }
             prefs[CUSTOM_THEMES] = Json.encodeToString(next)
             prefs[COLOURS] = ColourTheme.Custom(theme).key
+        }
+    }
+
+    /**
+     * Adds [themes] from a backup, keeping any of the same id that's already here. If the app is still
+     * in its own colours, it also puts on the theme saved as [wearing].
+     */
+    suspend fun addThemes(themes: List<CustomTheme>, wearing: String?) {
+        dataStore.edit { prefs ->
+            val current = prefs.customThemes()
+            val known = current.map { it.id }.toSet()
+            val new = themes
+                .filter { it.id.isNotBlank() && it.name.isNotBlank() && it.id !in known }
+                .distinctBy { it.id }
+                .map { CustomTheme(it.id, it.name.trim().take(ThemeRules.MAX_NAME), it.recipe.coerced()) }
+            if (new.isNotEmpty()) prefs[CUSTOM_THEMES] = Json.encodeToString(current + new)
+            if (wearing != null && prefs.colours(current) == ColourTheme.Hammock) {
+                prefs[COLOURS] = ColourTheme.from(wearing, current + new).key
+            }
         }
     }
 

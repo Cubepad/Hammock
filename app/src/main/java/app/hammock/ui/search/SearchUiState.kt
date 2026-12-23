@@ -1,6 +1,7 @@
 package app.hammock.ui.search
 
 import app.hammock.domain.model.GamePlatform
+import app.hammock.domain.model.MediaItem
 import app.hammock.domain.model.MediaKey
 import app.hammock.domain.model.MediaMetadata
 import app.hammock.domain.model.Source
@@ -18,6 +19,20 @@ data class ResultRow(
 ) {
     val key: MediaKey get() = metadata.key
     val inLibrary: Boolean get() = libraryId != null
+}
+
+/** Something already in the library that matches, found on the phone as you type. */
+data class LibraryHit(
+    val item: MediaItem,
+    /** The bit of your note that matched, when that's why it's here. */
+    val note: String?
+) {
+    /** For opening it the way any other result is. */
+    val row: ResultRow get() = ResultRow(
+        MediaMetadata(item.type, item.source, item.externalId, item.title, item.subtitle, item.year, item.imageRef),
+        libraryId = item.id,
+        adding = false
+    )
 }
 
 sealed interface SearchPhase {
@@ -50,6 +65,8 @@ data class ListPickerState(
 data class SearchUiState(
     val phase: SearchPhase = SearchPhase.Idle,
     val rows: List<ResultRow> = emptyList(),
+    /** Your own titles that match. They need no connection, so they show before [rows] do. */
+    val mine: List<LibraryHit> = emptyList(),
     val notices: List<SourceNotice> = emptyList(),
     val listPicker: ListPickerState? = null,
     /** Results span every media type, so each row names its type. */

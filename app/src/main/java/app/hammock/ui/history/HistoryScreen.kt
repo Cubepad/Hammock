@@ -68,7 +68,6 @@ import app.hammock.ui.components.EmptyState
 import app.hammock.ui.components.GroupedGap
 import app.hammock.ui.components.HEADER_RANGE
 import app.hammock.ui.components.HammockCard
-import app.hammock.ui.components.HeaderCollapse
 import app.hammock.ui.components.MediaRowCard
 import app.hammock.ui.components.MediaTypeChip
 import app.hammock.ui.components.MediaTypeNavOrder
@@ -76,7 +75,9 @@ import app.hammock.ui.components.Pill
 import app.hammock.ui.components.ScreenHeader
 import app.hammock.ui.components.SectionHeader
 import app.hammock.ui.components.SkyScaffold
+import app.hammock.ui.components.WithItemMenu
 import app.hammock.ui.components.groupedShape
+import app.hammock.ui.components.holdable
 import app.hammock.ui.components.iconRes
 import app.hammock.ui.components.lines
 import app.hammock.ui.components.pluralLabelRes
@@ -463,24 +464,22 @@ private fun HistoryRow(
 ) {
     val item = entry.item
     val finished = stringResource(R.string.history_finished_on, dayAndMonth(entry.finishedOn))
-    MediaRowCard(
-        source = item.source,
-        imageRef = item.imageRef,
-        type = item.type,
-        title = item.title,
-        meta = listOfNotNull(finished, item.rating?.let { stringResource(R.string.rating_stars_short, it) })
-            .joinToString(", "),
-        supporting = item.subtitle,
-        shape = shape,
-        modifier = modifier
-            .testTag(HistoryTestTags.row(item.id))
-            .springyClickable(
-                onClickLabel = stringResource(R.string.action_open),
-                pressedScale = 0.97f,
-                onClick = onOpen
-            ),
-        extra = { MediaTypeChip(item.type) }
-    )
+    WithItemMenu(item, modifier) { onHold ->
+        MediaRowCard(
+            source = item.source,
+            imageRef = item.imageRef,
+            type = item.type,
+            title = item.title,
+            meta = listOfNotNull(finished, item.rating?.let { stringResource(R.string.rating_stars_short, it) })
+                .joinToString(", "),
+            supporting = item.subtitle,
+            shape = shape,
+            modifier = Modifier
+                .testTag(HistoryTestTags.row(item.id))
+                .holdable(onOpen, onHold, pressedScale = 0.97f),
+            extra = { MediaTypeChip(item.type) }
+        )
+    }
 }
 
 @Composable

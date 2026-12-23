@@ -87,7 +87,7 @@ class SettingsViewModelTest {
         val clock = MutableClock()
         return SettingsViewModel(
             settings,
-            BackupRepository(db, lists, listSettings, clock, dispatcher),
+            BackupRepository(db, lists, listSettings, settings, clock, dispatcher),
             files,
             clock,
             dispatcher

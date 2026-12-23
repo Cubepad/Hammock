@@ -15,10 +15,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
-import app.hammock.R
 import app.hammock.data.remote.ImageUrls
 import app.hammock.domain.model.MediaItem
-import app.hammock.ui.motion.springyClickable
 import app.hammock.ui.theme.HammockTheme
 
 /**
@@ -36,7 +34,8 @@ fun PosterCard(
     caption: String? = null,
     size: ImageUrls.Size = ImageUrls.Size.GRID,
     /** Crop every poster to 2:3, so a grid of mixed types lines up. */
-    uniform: Boolean = false
+    uniform: Boolean = false,
+    onHold: (() -> Unit)? = null
 ) {
     val spacing = HammockTheme.spacing
     val typeLabel = stringResource(item.type.labelRes())
@@ -44,7 +43,7 @@ fun PosterCard(
     Column(
         verticalArrangement = Arrangement.spacedBy(spacing.xs),
         modifier = modifier
-            .springyClickable(onClickLabel = stringResource(R.string.action_open), onClick = onClick)
+            .holdable(onClick, onHold)
             .semantics(mergeDescendants = true) { contentDescription = description }
     ) {
         PosterImage(

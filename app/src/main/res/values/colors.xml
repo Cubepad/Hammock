@@ -8,6 +8,4 @@
     <color name="shortcut_disc">#FFFFDBC9</color>
     <!-- The dark sky behind the launcher icon, which the sun's glow fades out to. -->
     <color name="launcher_sky">#FF38144C</color>
-    <color name="widget_disc">#FFFFDBC9</color>
-    <color name="widget_disc_icon">#FF4A1500</color>
 </resources>

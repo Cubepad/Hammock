@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The high sky behind the empty widget, tinted with the theme's own colour. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <gradient
+        android:angle="270"
+        android:centerColor="#00FFFFFF"
+        android:centerY="0.45"
+        android:endColor="#00FFFFFF"
+        android:startColor="#FFFFFFFF" />
+</shape>

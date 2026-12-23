@@ -1,14 +1,9 @@
 package app.hammock.ui.components
 
 import androidx.annotation.DrawableRes
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -16,10 +11,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
@@ -34,7 +25,6 @@ import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -42,16 +32,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.util.lerp
 import app.hammock.R
 import app.hammock.data.repository.ProgressRepository
 import app.hammock.domain.model.MediaItem
 import app.hammock.domain.model.MediaType
 import app.hammock.ui.motion.hammockSpring
-import app.hammock.ui.motion.springyClickable
 import app.hammock.ui.theme.HammockTheme
-import kotlin.math.absoluteValue
 import kotlin.math.roundToInt
 
 /** Something in progress with what its Continue card shows about where you are. */
@@ -77,19 +63,29 @@ fun NowStack(
             .padding(horizontal = spacing.screenEdge)
     ) {
         key(first.item.id) {
-            ContinueCard(first, onOpen = { onOpenItem(first.item.id) }, onQuickStep = { onQuickStep(first.item) })
+            WithItemMenu(first.item) { onHold ->
+                ContinueCard(
+                    first,
+                    onOpen = { onOpenItem(first.item.id) },
+                    onHold = onHold,
+                    onQuickStep = { onQuickStep(first.item) }
+                )
+            }
         }
         val rest = entries.drop(1)
         if (rest.isNotEmpty()) {
             GroupedColumn {
                 rest.forEachIndexed { index, entry ->
                     key(entry.item.id) {
-                        NowRow(
-                            entry,
-                            shape = groupedShape(index, rest.size),
-                            onOpen = { onOpenItem(entry.item.id) },
-                            onQuickStep = { onQuickStep(entry.item) }
-                        )
+                        WithItemMenu(entry.item) { onHold ->
+                            NowRow(
+                                entry,
+                                shape = groupedShape(index, rest.size),
+                                onOpen = { onOpenItem(entry.item.id) },
+                                onHold = onHold,
+                                onQuickStep = { onQuickStep(entry.item) }
+                            )
+                        }
                     }
                 }
             }
@@ -99,7 +95,13 @@ fun NowStack(
 
 /** One more thing in progress, as a row: where you are, what's left, a thin progress line and the step. */
 @Composable
-private fun NowRow(entry: InProgressEntry, shape: Shape, onOpen: () -> Unit, onQuickStep: () -> Unit) {
+private fun NowRow(
+    entry: InProgressEntry,
+    shape: Shape,
+    onOpen: () -> Unit,
+    onHold: (() -> Unit)?,
+    onQuickStep: () -> Unit
+) {
     val item = entry.item
     val scheme = MaterialTheme.colorScheme
     val where = listOfNotNull(
@@ -119,11 +121,7 @@ private fun NowRow(entry: InProgressEntry, shape: Shape, onOpen: () -> Unit, onQ
         supporting = leftLabel(item, entry.summary),
         shape = shape,
         modifier = Modifier
-            .springyClickable(
-                onClickLabel = stringResource(R.string.action_open),
-                pressedScale = 0.97f,
-                onClick = onOpen
-            )
+            .holdable(onOpen, onHold, pressedScale = 0.97f)
             .testTag(NowTestTags.row(item.id)),
         extra = {
             if (entry.summary?.fraction != null) {
@@ -169,6 +167,7 @@ object NowTestTags {
 private fun ContinueCard(
     entry: InProgressEntry,
     onOpen: () -> Unit,
+    onHold: (() -> Unit)?,
     onQuickStep: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -189,11 +188,7 @@ private fun ContinueCard(
         source = item.source,
         imageRef = item.imageRef,
         type = item.type,
-        modifier = modifier.springyClickable(
-            onClickLabel = stringResource(R.string.action_open),
-            pressedScale = 0.97f,
-            onClick = onOpen
-        )
+        modifier = modifier.holdable(onOpen, onHold, pressedScale = 0.97f)
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,

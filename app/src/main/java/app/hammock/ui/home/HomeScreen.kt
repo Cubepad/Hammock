@@ -118,8 +118,10 @@ import app.hammock.ui.components.ProgressSummary
 import app.hammock.ui.components.ScreenHeader
 import app.hammock.ui.components.ScreenSection
 import app.hammock.ui.components.SkyScaffold
+import app.hammock.ui.components.WithItemMenu
 import app.hammock.ui.components.aboutDuration
 import app.hammock.ui.components.groupedShape
+import app.hammock.ui.components.holdable
 import app.hammock.ui.components.labelRes
 import app.hammock.ui.components.lines
 import app.hammock.ui.components.pluralLabelRes
@@ -484,18 +486,20 @@ private fun Tonight(state: HomeUiState, actions: HomeActions, modifier: Modifier
         } else {
             GroupedColumn {
                 state.tonight.forEachIndexed { index, item ->
-                    MediaRowCard(
-                        source = item.source,
-                        imageRef = item.imageRef,
-                        type = item.type,
-                        title = item.title,
-                        meta = tonightMeta(item),
-                        supporting = tonightSupporting(item),
-                        shape = groupedShape(index, state.tonight.size),
-                        modifier = Modifier
-                            .testTag(HomeTestTags.suggestion(item.id))
-                            .springyClickableOpen { actions.onOpenItem(item.id) }
-                    )
+                    WithItemMenu(item) { onHold ->
+                        MediaRowCard(
+                            source = item.source,
+                            imageRef = item.imageRef,
+                            type = item.type,
+                            title = item.title,
+                            meta = tonightMeta(item),
+                            supporting = tonightSupporting(item),
+                            shape = groupedShape(index, state.tonight.size),
+                            modifier = Modifier
+                                .testTag(HomeTestTags.suggestion(item.id))
+                                .holdable({ actions.onOpenItem(item.id) }, onHold, pressedScale = 0.97f)
+                        )
+                    }
                 }
             }
         }

@@ -51,6 +51,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -74,11 +76,12 @@ import app.hammock.ui.components.PosterCard
 import app.hammock.ui.components.ScreenHeader
 import app.hammock.ui.components.SkyScaffold
 import app.hammock.ui.components.SortMenu
+import app.hammock.ui.components.WithItemMenu
 import app.hammock.ui.components.groupedShape
+import app.hammock.ui.components.holdable
 import app.hammock.ui.components.labelRes
 import app.hammock.ui.components.rememberHeaderCollapse
 import app.hammock.ui.motion.entrance
-import app.hammock.ui.motion.springyClickable
 import app.hammock.ui.theme.HammockTheme
 import java.time.Instant
 import sh.calvin.reorderable.ReorderableItem
@@ -303,24 +306,49 @@ private fun PosterGrid(
     ) {
         itemsIndexed(items, key = { _, it -> it.item.id }, contentType = { _, _ -> "poster" }) { index, entry ->
             ReorderableItem(reorder, key = entry.item.id, enabled = state.settings.canReorder) { dragging ->
-                val card = Modifier.longPressDraggableHandle(
-                    enabled = state.settings.canReorder,
-                    onDragStopped = { onSaveOrder(items.map { it.item.id }) }
-                )
                 // The card lifts (grows slightly) while it is being dragged.
                 val lift by animateFloatAsState(if (dragging) DRAG_SCALE else 1f, label = "lift")
-                PosterCard(
-                    item = entry.item,
-                    onClick = { onOpenItem(entry.item.id) },
-                    caption = entry.item.year?.toString(),
-                    uniform = true,
-                    modifier = card
-                        .entrance(index)
-                        .graphicsLayer {
-                            scaleX = lift
-                            scaleY = lift
-                        }
-                )
+                WithItemMenu(entry.item) { onHold ->
+                    // In your own order a hold also picks the card up: dragging moves it, and letting
+                    // go where it was opens the menu. Letting go is a tap too, which mustn't open it.
+                    var held by remember { mutableStateOf(false) }
+                    val card = if (state.settings.canReorder) {
+                        val actionsLabel = stringResource(R.string.item_actions)
+                        Modifier
+                            .longPressDraggableHandle(
+                                onDragStarted = { held = true },
+                                onDragStopped = {
+                                    held = false
+                                    val order = items.map { it.item.id }
+                                    val moved = order != state.entries.map { it.item.id }
+                                    if (moved) onSaveOrder(order) else onHold?.invoke()
+                                }
+                            )
+                            .semantics {
+                                onHold?.let { hold ->
+                                    onLongClick(actionsLabel) {
+                                        hold()
+                                        true
+                                    }
+                                }
+                            }
+                    } else {
+                        Modifier
+                    }
+                    PosterCard(
+                        item = entry.item,
+                        onClick = { if (!held) onOpenItem(entry.item.id) },
+                        onHold = onHold.takeIf { !state.settings.canReorder },
+                        caption = entry.item.year?.toString(),
+                        uniform = true,
+                        modifier = card
+                            .entrance(index)
+                            .graphicsLayer {
+                                scaleX = lift
+                                scaleY = lift
+                            }
+                    )
+                }
             }
         }
     }
@@ -352,34 +380,36 @@ private fun CompactRows(
             ReorderableItem(reorder, key = entry.item.id, enabled = state.settings.canReorder) { dragging ->
                 val item = entry.item
                 val shape = if (dragging) HammockTheme.tokens.cardShape else groupedShape(index, items.size)
-                MediaRowCard(
-                    source = item.source,
-                    imageRef = item.imageRef,
-                    type = item.type,
-                    title = item.title,
-                    meta = listOfNotNull(
-                        item.year?.toString(),
-                        stringResource(item.status.labelRes())
-                    ).joinToString(", "),
-                    color = if (dragging) MaterialTheme.colorScheme.surfaceContainerHigh else cardColor,
-                    shape = shape,
-                    modifier = Modifier
-                        .entrance(index)
-                        .shadow(if (dragging) 8.dp else 0.dp, shape)
-                        .springyClickable(pressedScale = 0.97f) { onOpenItem(item.id) },
-                    extra = { MediaTypeChip(item.type) }
-                ) {
-                    if (state.settings.canReorder) {
-                        IconButton(
-                            onClick = {},
-                            modifier = Modifier.draggableHandle(onDragStopped = {
-                                onSaveOrder(items.map { it.item.id })
-                            })
-                        ) {
-                            Icon(
-                                painterResource(R.drawable.ic_drag_handle),
-                                stringResource(R.string.list_reorder_handle, item.title)
-                            )
+                WithItemMenu(item) { onHold ->
+                    MediaRowCard(
+                        source = item.source,
+                        imageRef = item.imageRef,
+                        type = item.type,
+                        title = item.title,
+                        meta = listOfNotNull(
+                            item.year?.toString(),
+                            stringResource(item.status.labelRes())
+                        ).joinToString(", "),
+                        color = if (dragging) MaterialTheme.colorScheme.surfaceContainerHigh else cardColor,
+                        shape = shape,
+                        modifier = Modifier
+                            .entrance(index)
+                            .shadow(if (dragging) 8.dp else 0.dp, shape)
+                            .holdable({ onOpenItem(item.id) }, onHold, pressedScale = 0.97f),
+                        extra = { MediaTypeChip(item.type) }
+                    ) {
+                        if (state.settings.canReorder) {
+                            IconButton(
+                                onClick = {},
+                                modifier = Modifier.draggableHandle(onDragStopped = {
+                                    onSaveOrder(items.map { it.item.id })
+                                })
+                            ) {
+                                Icon(
+                                    painterResource(R.drawable.ic_drag_handle),
+                                    stringResource(R.string.list_reorder_handle, item.title)
+                                )
+                            }
                         }
                     }
                 }

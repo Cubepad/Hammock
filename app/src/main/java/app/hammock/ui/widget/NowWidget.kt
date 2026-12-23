@@ -2,9 +2,12 @@ package app.hammock.ui.widget
 
 import android.content.Context
 import android.graphics.Bitmap
+import androidx.annotation.DrawableRes
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Dp
@@ -31,6 +34,8 @@ import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.appwidget.updateAll
 import androidx.glance.background
+import androidx.glance.color.ColorProvider
+import androidx.glance.color.ColorProviders
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
@@ -52,14 +57,15 @@ import app.hammock.R
 import app.hammock.data.remote.ImageUrls
 import app.hammock.data.repository.MediaRepository
 import app.hammock.data.repository.ProgressRepository
+import app.hammock.data.repository.SettingsRepository
+import app.hammock.domain.model.ColourTheme
 import app.hammock.domain.model.MediaItem
 import app.hammock.domain.model.MediaType
 import app.hammock.ui.components.PosterSeeds
 import app.hammock.ui.components.ProgressSummary
 import app.hammock.ui.components.iconRes
 import app.hammock.ui.components.onTheGo
-import app.hammock.ui.theme.HammockDarkColors
-import app.hammock.ui.theme.HammockLightColors
+import app.hammock.ui.theme.themeColors
 import coil3.SingletonImageLoader
 import coil3.asImage
 import coil3.request.ImageRequest
@@ -78,6 +84,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 
 /** One "Now" item as the widget draws it. */
@@ -88,7 +95,7 @@ data class NowWidgetEntry(
     val words: WidgetWords,
     val fraction: Float?,
     val poster: Bitmap?,
-    /** The card's own colour, taken from the poster. */
+    /** The card's own colour, taken from the poster, or from the theme when there is none. */
     val colour: Int,
     /** What the step button says aloud, or null when the item has no step (movies, endless games). */
     val step: String?,
@@ -101,6 +108,7 @@ data class NowWidgetEntry(
 interface NowWidgetEntryPoint {
     fun media(): MediaRepository
     fun progress(): ProgressRepository
+    fun settings(): SettingsRepository
 }
 
 /**
@@ -120,24 +128,36 @@ class NowWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val entries = entries(context)
         val first = entries.first()
+        val themes = EntryPointAccessors.fromApplication(context, NowWidgetEntryPoint::class.java)
+            .settings().settings.map { it.colours }.distinctUntilChanged()
+        val firstTheme = themes.first()
         provideContent {
             // Followed rather than read once: a second tap on the step must draw its own result.
             val now by entries.collectAsState(first)
-            GlanceTheme(colors = WidgetColors) { Content(now) }
+            val theme by themes.collectAsState(firstTheme)
+            val look = widgetLook(theme, context)
+            CompositionLocalProvider(LocalWidgetLook provides look) {
+                GlanceTheme(colors = look.colors) { Content(now) }
+            }
         }
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun entries(context: Context): Flow<List<NowWidgetEntry>> {
         val deps = EntryPointAccessors.fromApplication(context, NowWidgetEntryPoint::class.java)
-        return combine(
+        val shown = combine(
             deps.media().observeLibrary(),
             deps.progress().observeAllProgress(),
             deps.progress().observeEpisodeCounts(),
             deps.progress().observeReturned()
         ) { items, progress, counts, returned -> onTheGo(items, progress, counts, returned).take(MAX_ITEMS) }
             .distinctUntilChanged()
-            .mapLatest { shown -> shown.map { (item, summary) -> entry(context, deps, item, summary) } }
+        val theme = deps.settings().settings.map { it.colours }.distinctUntilChanged()
+        return combine(shown, theme, ::Pair)
+            .mapLatest { (shown, theme) ->
+                val fallback = themeColors(theme, dark = false, context).scheme.primary.toArgb()
+                shown.map { (item, summary) -> entry(context, deps, item, summary, fallback) }
+            }
             .flowOn(Dispatchers.Default)
     }
 
@@ -145,7 +165,8 @@ class NowWidget : GlanceAppWidget() {
         context: Context,
         deps: NowWidgetEntryPoint,
         item: MediaItem,
-        summary: ProgressSummary?
+        summary: ProgressSummary?,
+        fallback: Int
     ): NowWidgetEntry {
         val upNext = if (item.type == MediaType.TV) deps.progress().upNext(item.id) else null
         val words = widgetWords(context.resources, item, summary, upNext, LocalDate.now())
@@ -161,7 +182,7 @@ class NowWidget : GlanceAppWidget() {
             words = words,
             fraction = summary?.fraction,
             poster = poster,
-            colour = cardColour(seed?.toArgb() ?: HammockLightColors.primary.toArgb()),
+            colour = cardColour(seed?.toArgb() ?: fallback),
             step = words.step?.let { stepDescription(context, item.type, item.title, finishes) },
             stepFinishes = finishes
         )
@@ -223,7 +244,27 @@ class StepAction : ActionCallback {
     }
 }
 
-private val WidgetColors = ColorProviders(light = HammockLightColors, dark = HammockDarkColors)
+/** The app's colour theme as the widget wears it. The home screen picks light or dark itself. */
+private class WidgetLook(
+    val colors: ColorProviders,
+    val skyTop: ColorProvider,
+    val skyMiddle: ColorProvider,
+    /** Words and icons on the white step button. */
+    val onButton: ColorProvider
+)
+
+private fun widgetLook(theme: ColourTheme, context: Context): WidgetLook {
+    val light = themeColors(theme, dark = false, context)
+    val dark = themeColors(theme, dark = true, context)
+    return WidgetLook(
+        colors = ColorProviders(light = light.scheme, dark = dark.scheme),
+        skyTop = ColorProvider(day = light.sunset.skyTop, night = dark.sunset.skyTop),
+        skyMiddle = ColorProvider(day = light.sunset.skyMid, night = dark.sunset.skyMid),
+        onButton = if (theme == ColourTheme.Hammock) OnButton else ColorProvider(light.scheme.onPrimaryContainer)
+    )
+}
+
+private val LocalWidgetLook = staticCompositionLocalOf<WidgetLook> { error("No widget look") }
 
 /** Cards are always dark enough for white, in both themes. */
 private val OnCard = ColorProvider(Color.White)
@@ -460,6 +501,7 @@ private fun WideCard(entry: NowWidgetEntry, size: DpSize) {
 private fun StepButton(entry: NowWidgetEntry, width: Dp, height: Dp, text: String? = null) {
     val step = entry.step ?: return
     val context = LocalContext.current
+    val ink = LocalWidgetLook.current.onButton
     val shown = text?.takeIf { widgetTextWidth(context, it, WidgetTextStyle.Button) + PILL_EXTRAS <= width }
     Row(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -474,12 +516,12 @@ private fun StepButton(entry: NowWidgetEntry, width: Dp, height: Dp, text: Strin
         Image(
             provider = ImageProvider(if (entry.stepFinishes) R.drawable.ic_check else R.drawable.ic_add),
             contentDescription = null,
-            colorFilter = ColorFilter.tint(OnButton),
+            colorFilter = ColorFilter.tint(ink),
             modifier = GlanceModifier.size(if (shown != null) 20.dp else 24.dp)
         )
         if (shown != null) {
             Spacer(GlanceModifier.width(6.dp))
-            WidgetText(shown, WidgetTextStyle.Button, OnButton, width)
+            WidgetText(shown, WidgetTextStyle.Button, ink, width)
         }
     }
 }
@@ -522,44 +564,59 @@ private fun Bar(fraction: Float, width: Dp) {
     )
 }
 
-/** Nothing on the go: the sunset sky, a line, and a way into the app. */
+/** Nothing on the go: the theme's sky, a line, and a way into the app. */
 @Composable
 private fun Empty(size: DpSize) {
     val context = LocalContext.current
     val wide = size.width >= WIDE_WIDTH
     val low = size.height < SQUARE_HEIGHT
-    val modifier = GlanceModifier
-        .fillMaxSize()
-        .cornerRadius(CARD_CORNER)
-        .background(ImageProvider(R.drawable.widget_sky))
-        .padding(EMPTY_PADDING)
-        .clickable(actionStartActivity(AppIntents.open(context)))
+    val modifier = GlanceModifier.fillMaxSize().padding(EMPTY_PADDING)
     val inner = size.width - EMPTY_PADDING * 2
-    if (wide || low) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = modifier) {
-            EmptyDisc()
-            Spacer(GlanceModifier.width(12.dp))
-            Column { EmptyWords(inner - DISC - 12.dp, explain = wide) }
-        }
-    } else {
-        Column(verticalAlignment = Alignment.CenterVertically, modifier = modifier) {
-            EmptyDisc()
-            Spacer(GlanceModifier.height(12.dp))
-            EmptyWords(inner, explain = true)
+    Box(
+        GlanceModifier
+            .fillMaxSize()
+            .cornerRadius(CARD_CORNER)
+            .background(GlanceTheme.colors.background)
+            .clickable(actionStartActivity(AppIntents.open(context)))
+    ) {
+        Sky(R.drawable.widget_sky_middle, LocalWidgetLook.current.skyMiddle)
+        Sky(R.drawable.widget_sky_top, LocalWidgetLook.current.skyTop)
+        if (wide || low) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = modifier) {
+                EmptyDisc()
+                Spacer(GlanceModifier.width(12.dp))
+                Column { EmptyWords(inner - DISC - 12.dp, explain = wide) }
+            }
+        } else {
+            Column(verticalAlignment = Alignment.CenterVertically, modifier = modifier) {
+                EmptyDisc()
+                Spacer(GlanceModifier.height(12.dp))
+                EmptyWords(inner, explain = true)
+            }
         }
     }
 }
+
+/** One band of the sky: a fade that takes its colour from the theme, so the home screen can swap it for dark. */
+@Composable
+private fun Sky(@DrawableRes band: Int, color: ColorProvider) = Image(
+    provider = ImageProvider(band),
+    contentDescription = null,
+    contentScale = ContentScale.FillBounds,
+    colorFilter = ColorFilter.tint(color),
+    modifier = GlanceModifier.fillMaxSize()
+)
 
 @Composable
 private fun EmptyDisc() {
     Box(
         contentAlignment = Alignment.Center,
-        modifier = GlanceModifier.size(DISC).background(ImageProvider(R.drawable.widget_disc))
+        modifier = GlanceModifier.size(DISC).cornerRadius(DISC / 2).background(GlanceTheme.colors.primaryContainer)
     ) {
         Image(
             provider = ImageProvider(R.drawable.ic_bookmark),
             contentDescription = null,
-            colorFilter = ColorFilter.tint(ColorProvider(R.color.widget_disc_icon)),
+            colorFilter = ColorFilter.tint(GlanceTheme.colors.onPrimaryContainer),
             modifier = GlanceModifier.size(20.dp)
         )
     }

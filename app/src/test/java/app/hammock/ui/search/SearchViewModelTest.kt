@@ -76,7 +76,8 @@ class SearchViewModelTest {
         media,
         lists,
         FakeRecentSearches(),
-        messenger
+        messenger,
+        dispatcher
     )
 
     @After
@@ -104,6 +105,46 @@ class SearchViewModelTest {
         advanceUntilIdle()
         assertEquals(SearchPhase.Idle, state().phase)
         assertEquals(0, tmdb.searchCalls)
+    }
+
+    @Test
+    fun yourOwnTitlesShowBeforeTheSearchRuns() = runTest(dispatcher) {
+        val id = media.addToLibrary(movie("1", "Dune"))
+        val state = collect()
+        type("dun")
+        advanceTimeBy(50)
+        runCurrent()
+        assertEquals(listOf(id), state().mine.map { it.item.id })
+        assertEquals(SearchPhase.Loading, state().phase)
+        assertEquals("nothing asked of TMDB yet", 0, tmdb.searchCalls)
+        advanceUntilIdle()
+        assertTrue("not listed twice", state().rows.none { it.metadata.externalId == "1" })
+    }
+
+    @Test
+    fun yourOwnTitlesShowOffline() = runTest(dispatcher) {
+        media.addToLibrary(movie("1", "Dune"))
+        tmdb.searchResult = NetworkResult.NetworkError
+        val state = collect()
+        type("dune")
+        advanceUntilIdle()
+        assertEquals(SearchPhase.Offline, state().phase)
+        assertEquals("Dune", state().mine.single().item.title)
+        type("")
+        advanceUntilIdle()
+        assertEquals(SearchPhase.Idle, state().phase)
+        assertTrue(state().mine.isEmpty())
+    }
+
+    @Test
+    fun aResultYouAddStaysWhereItIs() = runTest(dispatcher) {
+        val state = collect()
+        type("dune")
+        advanceUntilIdle()
+        vm.add(state().rows.first())
+        advanceUntilIdle()
+        assertTrue(state().rows.first().inLibrary)
+        assertTrue(state().mine.isEmpty())
     }
 
     @Test

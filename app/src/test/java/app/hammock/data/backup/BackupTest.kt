@@ -6,9 +6,13 @@ import app.hammock.data.repository.ListRepository
 import app.hammock.data.repository.ListSettingsRepository
 import app.hammock.data.repository.MediaRepository
 import app.hammock.data.repository.ProgressRepository
+import app.hammock.data.repository.SettingsRepository
+import app.hammock.domain.model.ColourTheme
+import app.hammock.domain.model.CustomTheme
 import app.hammock.domain.model.MediaType
 import app.hammock.domain.model.Source
 import app.hammock.domain.model.Status
+import app.hammock.domain.model.ThemeRecipe
 import app.hammock.testutil.FakeIgdb
 import app.hammock.testutil.FakeOpenLibrary
 import app.hammock.testutil.FakeTmdb
@@ -38,6 +42,7 @@ class BackupTest {
     private lateinit var media: MediaRepository
     private lateinit var progress: ProgressRepository
     private lateinit var backup: BackupRepository
+    private val settings = SettingsRepository(InMemoryDataStore(emptyPreferences()))
 
     @Before
     fun setUp() {
@@ -46,7 +51,7 @@ class BackupTest {
         media = MediaRepository(db, FakeTmdb(), FakeIgdb(), FakeOpenLibrary(), lists, clock)
         progress = ProgressRepository(db, FakeTmdb(), media, clock)
         val listSettings = ListSettingsRepository(InMemoryDataStore(emptyPreferences()))
-        backup = BackupRepository(db, lists, listSettings, clock, kotlinx.coroutines.Dispatchers.Unconfined)
+        backup = BackupRepository(db, lists, listSettings, settings, clock, kotlinx.coroutines.Dispatchers.Unconfined)
     }
 
     @After
@@ -64,6 +69,43 @@ class BackupTest {
         val favourites = lists.createList("Favourites")
         lists.addItemToList(favourites, heat)
         lists.addItemToList(favourites, anathem)
+    }
+
+    @Test
+    fun yourThemesComeAlongToANewPhone() = runTest {
+        val dusk = CustomTheme("a", "Late night", ThemeRecipe(280, 60, 45))
+        settings.saveTheme(dusk)
+        val file = (BackupCodec.decode(backup.export()) as BackupReadResult.Ready).backup
+        settings.deleteTheme("a")
+
+        backup.replaceWith(file)
+        val restored = settings.settings.first()
+        assertEquals(listOf(dusk), restored.customThemes)
+        assertEquals("still in Hammock's own colours, so it goes on", ColourTheme.Custom(dusk), restored.colours)
+    }
+
+    @Test
+    fun importingKeepsTheThemesAndColoursYouHave() = runTest {
+        val mine = CustomTheme("a", "Mine", ThemeRecipe(10, 60, 45))
+        settings.saveTheme(mine)
+        val file = backup.snapshot().copy(
+            themes = listOf(mine.copy(name = "Older"), CustomTheme("b", "Other", ThemeRecipe(999, 60, 45))),
+            colours = "custom-b"
+        )
+        backup.replaceWith(file)
+        val after = settings.settings.first()
+        assertEquals(listOf("Mine", "Other"), after.customThemes.map { it.name })
+        assertEquals("brought into range", 279, after.customThemes.last().recipe.hue)
+        assertEquals(ColourTheme.Custom(mine), after.colours)
+    }
+
+    @Test
+    fun filesFromBeforeThemesStillOpen() = runTest {
+        val old = """{"format":"hammock-backup","version":1,"exportedAt":"2026-12-07T19:30:00Z"}"""
+        val read = BackupCodec.decode(old) as BackupReadResult.Ready
+        assertEquals(emptyList<CustomTheme>(), read.backup.themes)
+        backup.replaceWith(read.backup)
+        assertEquals(ColourTheme.Hammock, settings.settings.first().colours)
     }
 
     @Test

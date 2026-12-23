@@ -47,7 +47,7 @@ Save something when you hear about it, pick up where you left off, and look back
 
 - **Your library stays on your phone.** Hammock has no account and no server of its own. If Android backup is turned on, your phone may also save a copy to your Google account.
 - **It goes online to look things up.** Searches, details and pictures come from TMDB, IGDB and Open Library. Your ratings and notes aren't sent to them.
-- **You can keep your own copy.** Export your library to a file in Settings, and import it again later or on another phone. Importing replaces everything in Hammock at the time, and can't be undone.
+- **You can keep your own copy.** Export your library, and any colour themes you made, to a file in Settings, and import it again later or on another phone. Importing replaces your whole library at the time, and can't be undone.
 
 ## Installing
 

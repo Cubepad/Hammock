@@ -74,7 +74,6 @@ import app.hammock.domain.model.Source
 import app.hammock.domain.model.Status
 import app.hammock.ui.motion.hammockSpring
 import app.hammock.ui.motion.reduceMotion
-import app.hammock.ui.motion.springyClickable
 import app.hammock.ui.theme.HammockTheme
 import java.time.Instant
 import java.time.ZoneId
@@ -89,16 +88,20 @@ import java.time.format.DateTimeFormatter
 
 /** A saved title as its keepsake, with its title underneath (or on the stub, for tickets). */
 @Composable
-fun KeepsakeTile(item: MediaItem, onClick: () -> Unit, modifier: Modifier = Modifier, caption: String? = null) {
+fun KeepsakeTile(item: MediaItem, onClick: () -> Unit, modifier: Modifier = Modifier, caption: String? = null) =
+    WithItemMenu(item, modifier) { onHold -> KeepsakeTileContent(item, onClick, onHold, caption) }
+
+@Composable
+private fun KeepsakeTileContent(item: MediaItem, onClick: () -> Unit, onHold: (() -> Unit)?, caption: String?) {
     val spacing = HammockTheme.spacing
     val stamp = keepsakeStamp(item.type, item.status, item.finishedAt)
     val typeLabel = stringResource(item.type.labelRes())
     val description = listOfNotNull(item.title, typeLabel, stamp, caption).joinToString(", ")
     val click = Modifier
-        .springyClickable(onClickLabel = stringResource(R.string.action_open), onClick = onClick)
+        .holdable(onClick, onHold)
         .semantics(mergeDescendants = true) { contentDescription = description }
     if (item.type == MediaType.MOVIE) {
-        Ticket(item.source, item.imageRef, modifier = modifier.width(TICKET_WIDTH).then(click)) {
+        Ticket(item.source, item.imageRef, modifier = Modifier.width(TICKET_WIDTH).then(click)) {
             TileTitle(item.title, minLines = 2)
             Spacer(Modifier.height(spacing.xs))
             if (stamp != null) {
@@ -111,7 +114,7 @@ fun KeepsakeTile(item: MediaItem, onClick: () -> Unit, modifier: Modifier = Modi
     }
     Column(
         verticalArrangement = Arrangement.spacedBy(spacing.xs),
-        modifier = modifier.width(TILE_WIDTH).then(click)
+        modifier = Modifier.width(TILE_WIDTH).then(click)
     ) {
         Box {
             KeepsakeArt(
@@ -642,7 +645,7 @@ fun SpineShelf(items: List<MediaItem>, onOpenItem: (Long) -> Unit, modifier: Mod
             contentPadding = PaddingValues(horizontal = spacing.screenEdge)
         ) {
             items(items, key = { it.id }, contentType = { "spine" }) { item ->
-                Spine(item, onClick = { onOpenItem(item.id) })
+                WithItemMenu(item) { onHold -> Spine(item, onClick = { onOpenItem(item.id) }, onHold = onHold) }
             }
         }
         Box(
@@ -657,7 +660,7 @@ fun SpineShelf(items: List<MediaItem>, onOpenItem: (Long) -> Unit, modifier: Mod
 }
 
 @Composable
-private fun Spine(item: MediaItem, onClick: () -> Unit) {
+private fun Spine(item: MediaItem, onClick: () -> Unit, onHold: (() -> Unit)?) {
     val scheme = MaterialTheme.colorScheme
     val dark = scheme.background.luminance() < 0.5f
     val seed = rememberPosterSeed(item.source, item.imageRef) ?: scheme.primaryContainer
@@ -677,7 +680,7 @@ private fun Spine(item: MediaItem, onClick: () -> Unit) {
             .height(height)
             .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomStart = 1.dp, bottomEnd = 1.dp))
             .background(color)
-            .springyClickable(onClickLabel = stringResource(R.string.action_open), onClick = onClick)
+            .holdable(onClick, onHold)
             .semantics(mergeDescendants = true) { contentDescription = description }
     ) {
         // Two printed bands near the ends of the spine.
