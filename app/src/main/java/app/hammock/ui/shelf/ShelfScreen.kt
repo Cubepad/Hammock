@@ -143,6 +143,7 @@ import app.hammock.ui.motion.hammockSpring
 import app.hammock.ui.motion.reduceMotion
 import app.hammock.ui.motion.springyClickable
 import app.hammock.ui.navigation.LocalFloatingBarInset
+import app.hammock.ui.navigation.floatingBarFade
 import app.hammock.ui.search.PlatformFilter
 import app.hammock.ui.search.ResultRow
 import app.hammock.ui.search.SearchField
@@ -246,6 +247,7 @@ fun ShelfScreen(
     SkyScaffold(
         collapse = collapse,
         modifier = modifier,
+        bottomFade = floatingBarFade(),
         header = {
             AnimatedVisibility(
                 visible = !searching,

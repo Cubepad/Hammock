@@ -51,6 +51,13 @@ val LocalFloatingBarInset = compositionLocalOf { 0.dp }
 /** Height of the bar plus its gap above the system navigation. */
 val FloatingBarSpace: Dp = 64.dp + 16.dp + 12.dp
 
+/** How much of the screen's bottom content melts away over: from the middle of the bar to the edge. */
+@Composable
+fun floatingBarFade(): Dp = (LocalFloatingBarInset.current - BAR_MIDDLE_FROM_TOP).coerceAtLeast(0.dp)
+
+/** From the top of [FloatingBarSpace] to the middle of the bar. */
+private val BAR_MIDDLE_FROM_TOP = 48.dp
+
 /** The bar's five places: Home, then one shelf per media type. */
 enum class TopTab(val type: MediaType?) {
     HOME(null),

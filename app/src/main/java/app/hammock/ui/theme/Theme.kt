@@ -101,4 +101,19 @@ object HammockTheme {
             } else {
                 MaterialTheme.colorScheme.surfaceContainerLowest
             }
+
+    /**
+     * Header buttons sitting on the sky. The dark sky is about as dark as [cardColor], so there
+     * they are a see-through cream that lifts off it and takes on its colour.
+     */
+    val skyButtonColor: Color
+        @Composable @ReadOnlyComposable
+        get() =
+            if (LocalHammockTokens.current.isDark) {
+                MaterialTheme.colorScheme.onSurface.copy(alpha = SKY_BUTTON_ALPHA)
+            } else {
+                cardColor
+            }
 }
+
+private const val SKY_BUTTON_ALPHA = 0.12f

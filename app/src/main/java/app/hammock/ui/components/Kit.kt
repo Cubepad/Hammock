@@ -52,6 +52,7 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -297,7 +298,7 @@ fun ChromeButton(
     contentDescription: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    container: Color = HammockTheme.cardColor
+    container: Color = HammockTheme.skyButtonColor
 ) {
     FilledIconButton(
         onClick = onClick,
@@ -325,7 +326,7 @@ fun ChromePill(@DrawableRes icon: Int, label: String, onClick: () -> Unit, modif
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .height(PILL_HEIGHT)
-                .background(HammockTheme.cardColor, CircleShape)
+                .background(HammockTheme.skyButtonColor, CircleShape)
                 .padding(start = spacing.md, end = spacing.lg)
         ) {
             Icon(
@@ -527,12 +528,14 @@ private fun LargeTitle(title: String, collapse: HeaderCollapse?, modifier: Modif
 
 /**
  * A sky-topped screen: the sunset gradient behind the status bar and [header], then [content] on
- * the plain background. Shelves and list pages all use it.
+ * the plain background. Shelves and list pages all use it. With [bottomFade], the content also melts
+ * into the page over that much of the bottom, for screens that run on under the floating bar.
  */
 @Composable
 fun SkyScaffold(
     collapse: HeaderCollapse,
     modifier: Modifier = Modifier,
+    bottomFade: Dp = 0.dp,
     header: @Composable ColumnScope.() -> Unit,
     content: @Composable BoxScope.() -> Unit
 ) {
@@ -565,6 +568,7 @@ fun SkyScaffold(
             // Once the header has folded and the list runs under it, the list fades into the sky
             // over a short band instead of stopping at a hard edge.
             val fadePx = with(LocalDensity.current) { CONTENT_FADE.toPx() }
+            val bottomPx = with(LocalDensity.current) { bottomFade.toPx() }
             Box(
                 Modifier
                     .weight(1f)
@@ -579,6 +583,19 @@ fun SkyScaffold(
                                     1f to Color.Black,
                                     endY = fadePx
                                 ),
+                                blendMode = BlendMode.DstIn
+                            )
+                        }
+                        if (bottomPx > 0f) {
+                            val top = size.height - bottomPx
+                            drawRect(
+                                Brush.verticalGradient(
+                                    0f to Color.Black,
+                                    1f to Color.Transparent,
+                                    startY = top,
+                                    endY = size.height
+                                ),
+                                topLeft = Offset(0f, top),
                                 blendMode = BlendMode.DstIn
                             )
                         }

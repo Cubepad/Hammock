@@ -129,6 +129,7 @@ import app.hammock.ui.motion.reduceMotion
 import app.hammock.ui.motion.screenReaderOn
 import app.hammock.ui.motion.springyClickable
 import app.hammock.ui.navigation.LocalFloatingBarInset
+import app.hammock.ui.navigation.floatingBarFade
 import app.hammock.ui.search.NoticeCard
 import app.hammock.ui.search.NoticeKind
 import app.hammock.ui.search.ResultRow
@@ -294,6 +295,7 @@ fun HomeScreen(
     SkyScaffold(
         collapse = collapse,
         modifier = modifier,
+        bottomFade = floatingBarFade(),
         header = {
             AnimatedVisibility(
                 visible = !searching,

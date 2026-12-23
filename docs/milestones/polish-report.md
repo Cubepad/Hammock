@@ -374,3 +374,8 @@ Checks: 251 tests pass (34 new), with ktlint and the debug and benchmark builds.
 - `WidgetWords` picks the words, `WidgetArt` draws the background, crop and line. White text keeps at least 5 to 1 contrast on any poster. Text follows the system font size up to 130%, since a card can't grow. No migration and no new library.
 
 Checks: 271 tests pass (11 new), with ktlint and the debug build. Seen on the emulator at 2 × 1, 2 × 2, 2 × 3, 3 × 2, 4 × 1, 4 × 2 and 4 × 3, in light and dark, with large text, with one to three items and empty. Not seen: books, landscape, and other launchers.
+
+## Round 23: a lighter bottom edge
+
+- The solid block behind the floating bar is gone, on every tab, so posters and cards show around it as they scroll past. The list itself melts away from the middle of the bar to the edge of the screen, the way it already did under the header (`SkyScaffold`'s `bottomFade`). This undoes the solid fade from Round 17 and the lighter one before it. Lists still end above the bar, so the last item can be reached.
+- Header buttons (Home's three, back buttons, Lists) are a see-through cream in dark mode instead of the card brown, which was as dark as the sky behind them. Light mode is unchanged.
