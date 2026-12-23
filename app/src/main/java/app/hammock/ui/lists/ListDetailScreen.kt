@@ -95,6 +95,7 @@ import app.hammock.ui.components.PosterCard
 import app.hammock.ui.components.PosterImage
 import app.hammock.ui.components.ScreenHeader
 import app.hammock.ui.components.SkyScaffold
+import app.hammock.ui.components.SortMenu
 import app.hammock.ui.components.groupedShape
 import app.hammock.ui.components.labelRes
 import app.hammock.ui.components.rememberHeaderCollapse
@@ -283,7 +284,6 @@ private fun ListToolbar(
     onSort: (ListSort) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var sortOpen by remember { mutableStateOf(false) }
     HorizontalFloatingToolbar(
         expanded = true,
         colors = FloatingToolbarDefaults.standardFloatingToolbarColors(
@@ -311,23 +311,7 @@ private fun ListToolbar(
         } else {
             IconButton(onClick = onFilter) { Icon(painterResource(R.drawable.ic_filter_list), filterLabel) }
         }
-        Box {
-            IconButton(onClick = { sortOpen = true }) {
-                Icon(painterResource(R.drawable.ic_sort), stringResource(R.string.sort_title))
-            }
-            DropdownMenu(expanded = sortOpen, onDismissRequest = { sortOpen = false }) {
-                ListSort.entries.forEach { sort ->
-                    DropdownMenuItem(
-                        text = { Text(stringResource(sort.labelRes())) },
-                        leadingIcon = { RadioButton(selected = settings.sort == sort, onClick = null) },
-                        onClick = {
-                            sortOpen = false
-                            onSort(sort)
-                        }
-                    )
-                }
-            }
-        }
+        SortMenu(ListSort.entries, settings.sort, onSort, label = { stringResource(it.labelRes()) })
     }
 }
 

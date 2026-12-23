@@ -6,6 +6,7 @@ import app.hammock.data.remote.NetworkResult
 import app.hammock.data.remote.tmdb.TvShowDetails
 import app.hammock.data.repository.ListRepository
 import app.hammock.data.repository.MediaRepository
+import app.hammock.data.repository.ProgressRepository
 import app.hammock.data.repository.SettingsRepository
 import app.hammock.domain.model.Status
 import app.hammock.domain.rules.AiredEpisode
@@ -46,7 +47,7 @@ class ReleaseCheckerTest {
         db = inMemoryDatabase()
         media =
             MediaRepository(db, tmdb, FakeIgdb(), FakeOpenLibrary(), ListRepository(db, TestListNames, clock), clock)
-        checker = ReleaseChecker(media, settings, clock)
+        checker = ReleaseChecker(media, ProgressRepository(db, tmdb, media, clock), settings, clock)
     }
 
     @After

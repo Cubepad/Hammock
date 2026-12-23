@@ -61,6 +61,7 @@ import androidx.compose.material3.carousel.rememberCarouselState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -106,6 +107,7 @@ import app.hammock.domain.model.MediaMetadata
 import app.hammock.domain.model.MediaType
 import app.hammock.domain.model.Source
 import app.hammock.domain.model.Status
+import app.hammock.domain.model.WaitingSort
 import app.hammock.ui.components.ChromeButton
 import app.hammock.ui.components.ChromePill
 import app.hammock.ui.components.EmptyState
@@ -125,13 +127,15 @@ import app.hammock.ui.components.ScreenHeader
 import app.hammock.ui.components.ScreenSection
 import app.hammock.ui.components.SectionHeader
 import app.hammock.ui.components.SkyScaffold
+import app.hammock.ui.components.SortMenu
 import app.hammock.ui.components.SpineShelf
 import app.hammock.ui.components.SunsetSky
 import app.hammock.ui.components.continueRes
+import app.hammock.ui.components.lengthLabel
 import app.hammock.ui.components.progressLabel
-import app.hammock.ui.components.releaseLabel
 import app.hammock.ui.components.rememberHeaderCollapse
 import app.hammock.ui.components.rememberPosterSeed
+import app.hammock.ui.components.shelfReleaseLabel
 import app.hammock.ui.home.PopularTile
 import app.hammock.ui.motion.entrance
 import app.hammock.ui.motion.hammockSpring
@@ -179,6 +183,7 @@ fun ShelfRoute(
         onOpenItem = onOpenItem,
         onOpenLists = onOpenLists,
         onQuickStep = shelfViewModel::quickStep,
+        onSort = shelfViewModel::sortWaiting,
         adding = searchViewModel.addingKeys.collectAsStateWithLifecycle().value,
         onUseRecent = searchViewModel::useRecent,
         onClearRecent = searchViewModel::clearRecent
@@ -201,6 +206,7 @@ fun ShelfScreen(
     modifier: Modifier = Modifier,
     scrollToTopSignal: Int = 0,
     onQuickStep: (MediaItem) -> Unit = {},
+    onSort: (WaitingSort) -> Unit = {},
     adding: Set<MediaKey> = emptySet(),
     onUseRecent: (String) -> Unit = {},
     onClearRecent: () -> Unit = {}
@@ -296,6 +302,7 @@ fun ShelfScreen(
                 listState,
                 onOpenItem,
                 onQuickStep,
+                onSort,
                 popular = PopularActions(adding, onAdd, onOpenResult, onChooseLists),
                 onSearch = { searchFocus.requestFocus() }
             )
@@ -310,6 +317,7 @@ private fun ShelfContent(
     listState: LazyListState,
     onOpenItem: (Long) -> Unit,
     onQuickStep: (MediaItem) -> Unit,
+    onSort: (WaitingSort) -> Unit,
     popular: PopularActions,
     onSearch: () -> Unit
 ) {
@@ -359,9 +367,26 @@ private fun ShelfContent(
                     ScreenSection(
                         title = stringResource(R.string.shelf_want_to),
                         count = shelf.wantTo.size,
-                        index = 1
+                        index = 1,
+                        trailing = {
+                            if (shelf.wantTo.size > 1) {
+                                SortMenu(
+                                    options = WaitingSort.entries,
+                                    selected = shelf.sort,
+                                    onSelect = onSort,
+                                    label = { stringResource(it.labelRes()) },
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
                     ) {
-                        PosterRow(shelf.wantTo, onOpenItem) { releaseLabel(it.releaseDate) }
+                        // A new order starts from its beginning, wherever the old one was scrolled to.
+                        key(shelf.sort) {
+                            PosterRow(shelf.wantTo, onOpenItem) { item ->
+                                val length = if (shelf.sort == WaitingSort.SHORTEST) lengthLabel(item) else null
+                                length ?: shelfReleaseLabel(item.releaseDate)
+                            }
+                        }
                     }
                 }
             }
@@ -439,6 +464,13 @@ fun MediaType.shelfTitleRes(): Int = when (this) {
     MediaType.TV -> R.string.media_type_tv_plural
     MediaType.BOOK -> R.string.media_type_books
     MediaType.GAME -> R.string.media_type_games
+}
+
+private fun WaitingSort.labelRes(): Int = when (this) {
+    WaitingSort.RECENT -> R.string.sort_date_added
+    WaitingSort.LONGEST_WAIT -> R.string.sort_longest_wait
+    WaitingSort.SHORTEST -> R.string.sort_shortest
+    WaitingSort.NEWEST -> R.string.sort_year
 }
 
 private fun MediaType.emptyTitleRes(): Int = when (this) {

@@ -97,6 +97,10 @@ object ReleaseRules {
         }
     }
 
+    /** Came out in the last few weeks, today included: worth saying "Out now". */
+    fun justReleased(releaseDate: LocalDate?, today: LocalDate): Boolean =
+        releaseDate != null && ChronoUnit.DAYS.between(releaseDate, today) in 0..JUST_RELEASED_DAYS
+
     private fun inWindow(date: LocalDate, since: LocalDate, today: LocalDate) =
         date.isAfter(since) && !date.isAfter(today)
 
@@ -105,6 +109,9 @@ object ReleaseRules {
 
     /** Under two weeks away, a release counts down in days. */
     private const val COUNTDOWN_DAYS = 14L
+
+    /** How long after its release something still counts as new. */
+    private const val JUST_RELEASED_DAYS = 30L
 
     /** Within this many days, the date leaves out its year. */
     private const val SOON_DAYS = 180L

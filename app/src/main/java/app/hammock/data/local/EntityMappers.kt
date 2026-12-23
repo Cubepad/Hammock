@@ -76,10 +76,21 @@ fun ProgressEntity.toDomain() = Progress(
     season = season,
     episode = episode,
     page = page,
-    percent = percent,
+    percent = percent.takeUnless { isEndless },
     milestoneNote = milestoneNote,
-    updatedAt = updatedAt
+    updatedAt = updatedAt,
+    endless = isEndless
 )
+
+/**
+ * A game whose progress is turned off keeps its percent below zero, as -1 minus the percent, so
+ * turning it back on returns to where it was. Backups carry it like any other percent.
+ */
+val ProgressEntity.isEndless: Boolean get() = (percent ?: 0) < 0
+
+/** This percent with progress turned off ([endless]) or back on. */
+fun ProgressEntity.withEndless(endless: Boolean): ProgressEntity =
+    if (endless == isEndless) this else copy(percent = -1 - (percent ?: 0))
 
 fun TvEpisodeEntity.toDomain() = TvEpisode(
     itemId = itemId,

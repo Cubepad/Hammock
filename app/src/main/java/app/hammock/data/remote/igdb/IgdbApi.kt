@@ -15,6 +15,13 @@ interface IgdbApi {
         @Body query: RequestBody
     ): List<IgdbGameDto>
 
+    @POST("game_time_to_beats")
+    suspend fun timesToBeat(
+        @Header("Client-ID") clientId: String,
+        @Header("Authorization") authorization: String,
+        @Body query: RequestBody
+    ): List<IgdbTimeToBeatDto>
+
     companion object {
         const val BASE_URL = "https://api.igdb.com/v4/"
     }
@@ -42,6 +49,8 @@ object IgdbQueries {
     fun search(text: String, limit: Int = 20): String = "search \"${escape(text)}\"; fields $FIELDS; limit $limit;"
 
     fun byId(id: Long): String = "fields $FIELDS; where id = $id; limit 1;"
+
+    fun timeToBeat(id: Long): String = "fields hastily,normally; where game_id = $id; limit 1;"
 
     /** The games IGDB lists as similar to [id], each with enough to show and save it. */
     fun similar(id: Long): String =

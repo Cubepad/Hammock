@@ -324,6 +324,17 @@ class MediaRepository @Inject constructor(
         return result
     }
 
+    /**
+     * Fetches [games] saved before their lengths were, so they can be sorted by them. One that was
+     * looked up in the last day has no length to find.
+     */
+    suspend fun fillInLengths(games: List<MediaItem>) {
+        val before = clock.instant().minus(Duration.ofDays(1))
+        games.filter { it.type == MediaType.GAME && it.runtimeMinutes == null && it.lastRefreshedAt.isBefore(before) }
+            .take(MAX_LENGTHS)
+            .forEach { refresh(it.id, force = true) }
+    }
+
     /** Refreshes up to [limit] stale items, oldest first. Returns how many were refreshed. */
     suspend fun refreshStale(limit: Int = 20): Int {
         val stale = itemDao.getStale(clock.instant().minus(REFRESH_INTERVAL), limit)
@@ -348,6 +359,9 @@ class MediaRepository @Inject constructor(
     companion object {
         /** Stored metadata is refreshed at most this often. */
         val REFRESH_INTERVAL: Duration = Duration.ofDays(7)
+
+        /** Lengths looked up in one go. */
+        const val MAX_LENGTHS = 20
 
         /** Popular lists are fetched again after this long. */
         val POPULAR_TTL: Duration = Duration.ofHours(6)

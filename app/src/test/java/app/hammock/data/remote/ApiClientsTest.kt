@@ -22,6 +22,7 @@ import mockwebserver3.MockWebServer
 import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -332,4 +333,52 @@ class ApiClientsTest {
     }
 
     // endregion
+
+    @Test
+    fun igdbGameBringsItsLength() = runTest {
+        server.enqueue(ok(tokenJson))
+        server.enqueue(ok(Fixtures.IGDB_GAMES))
+        server.enqueue(ok("""[{"id":2048,"hastily":32400,"normally":51060}]"""))
+        val game = (igdb().game("1026") as NetworkResult.Success).data
+        assertEquals(851, game.runtimeMinutes)
+        server.takeRequest()
+        server.takeRequest()
+        val lengths = server.takeRequest()
+        assertEquals("/game_time_to_beats", lengths.url.encodedPath)
+        val body = requireNotNull(lengths.body).utf8()
+        assertTrue(body, body.contains("where game_id = 1026;"))
+    }
+
+    @Test
+    fun igdbGameStillLoadsWithoutALengthThatMakesSense() = runTest {
+        server.enqueue(ok(tokenJson))
+        // Fortnite: the "quick" run is longer than the normal one.
+        server.enqueue(ok(Fixtures.IGDB_GAMES))
+        server.enqueue(ok("""[{"id":3641,"hastily":13821428,"normally":1072800}]"""))
+        assertNull((igdb().game("1026") as NetworkResult.Success).data.runtimeMinutes)
+        server.enqueue(ok(Fixtures.IGDB_GAMES))
+        server.enqueue(status(404))
+        assertNull((igdb().game("1026") as NetworkResult.Success).data.runtimeMinutes)
+    }
+
+    @Test
+    fun tmdbExtrasBringTheSeriesInReleaseOrder() = runTest {
+        val movie = """{"id":2,"title":"Two","belongs_to_collection":{"id":10,"name":"The Collection"}}"""
+        server.enqueue(ok(movie))
+        server.enqueue(
+            ok(
+                """{"id":10,"parts":[{"id":3,"title":"Three","release_date":"2027-12-15"},
+                {"id":4,"title":"Undated","release_date":""},
+                {"id":2,"title":"Two","release_date":"2020-01-01"}]}"""
+            )
+        )
+        val series = (tmdb().extras("2", tv = false) as NetworkResult.Success).data.series
+        assertEquals(listOf("Two", "Three"), series.map { it.title })
+        server.takeRequest()
+        assertEquals("/3/collection/10", server.takeRequest().url.encodedPath)
+
+        server.enqueue(ok(movie))
+        server.enqueue(status(500))
+        assertTrue(tmdb().extras("2", tv = false) is NetworkResult.Success)
+    }
 }

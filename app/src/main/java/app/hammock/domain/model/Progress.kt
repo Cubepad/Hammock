@@ -15,7 +15,9 @@ data class Progress(
     val page: Int? = null,
     val percent: Int? = null,
     val milestoneNote: String? = null,
-    val updatedAt: Instant
+    val updatedAt: Instant,
+    /** A game with no end to work towards (live service, fighting, sports): it has no [percent]. */
+    val endless: Boolean = false
 )
 
 data class TvEpisode(

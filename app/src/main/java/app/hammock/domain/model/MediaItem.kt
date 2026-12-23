@@ -74,7 +74,9 @@ data class MediaMetadata(
 data class TitleExtras(
     val score: Double? = null,
     val similar: List<MediaMetadata> = emptyList(),
-    val makers: List<Maker> = emptyList()
+    val makers: List<Maker> = emptyList(),
+    /** Every dated movie in this one's series, itself included, in release order. */
+    val series: List<MediaMetadata> = emptyList()
 )
 
 /** Who made a movie or show, as TMDB numbers them: studios and networks are counted separately. */

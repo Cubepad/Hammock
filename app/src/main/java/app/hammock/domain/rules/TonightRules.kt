@@ -20,6 +20,7 @@ enum class TimeBudget(val minutes: Int?) {
  * - An item fits the time when a movie's runtime is within it, or one episode of a show is.
  *   Books and games fit any time, because you can stop after a chapter or a level. A movie with no
  *   known runtime fits only when the time is [TimeBudget.ANY].
+ * - With a time chosen, games you can finish soonest come first among the games.
  * - Suggestions prefer older additions and mix media types: each type takes a turn, the type with
  *   the oldest item first.
  * - "Pick for me" draws at random from everything that fits, avoiding the previous pick when there
@@ -53,7 +54,11 @@ object TonightRules {
         today: LocalDate? = null
     ): List<MediaItem> {
         // groupBy keeps first-seen order, so the type holding the oldest item leads.
-        val queues = candidates(items, budget, today).groupBy { it.type }.values.map { ArrayDeque(it) }
+        val queues = candidates(items, budget, today).groupBy { it.type }.map { (type, ofType) ->
+            // The sort is stable, so games of unknown length keep their oldest-first order, at the end.
+            val shortFirst = type == MediaType.GAME && budget != TimeBudget.ANY
+            ArrayDeque(if (shortFirst) ofType.sortedBy { it.runtimeMinutes ?: Int.MAX_VALUE } else ofType)
+        }
         return buildList {
             while (size < max && queues.any { it.isNotEmpty() }) {
                 for (queue in queues) {

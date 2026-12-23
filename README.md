@@ -14,11 +14,14 @@ Save something when you hear about it, pick up where you left off, and look back
 - **Decide what's next.** Tonight picks something from your library that fits the time you have.
 - **Keep everything on its shelf.** Movies, TV, games and books are each split into what you're on now, what's up next and what you've finished.
 - **Add your own details.** Rate anything, write a note, and tick off TV episodes season by season.
+- **Know when a show is back.** One you finished returns to Home when its new season starts.
+- **Sort what's waiting** by shortest, newest or longest waiting.
 - **Make lists** that mix movies, shows, games and books.
 - **Use the widget** to log progress from your home screen without opening the app.
 
 **Find something new**
 
+- **Share to Hammock.** See a trailer or an article in another app, tap Share, and Hammock looks for the title. It reads only what was shared and never opens the link.
 - See what's popular this week.
 - Get similar titles at the end of movie, show and game pages, and save them with one tap.
 - Tap a studio or network to see what else they've made.

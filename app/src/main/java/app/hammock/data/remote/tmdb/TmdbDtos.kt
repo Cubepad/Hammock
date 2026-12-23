@@ -42,9 +42,14 @@ data class TmdbMovieDto(
     val status: String? = null,
     @SerialName("vote_average") val voteAverage: Double? = null,
     @SerialName("vote_count") val voteCount: Int = 0,
+    /** The series the movie belongs to, if any. */
+    @SerialName("belongs_to_collection") val collection: TmdbNamedDto? = null,
     /** Only when asked for with append_to_response. */
     val recommendations: TmdbPageDto<TmdbMultiResultDto>? = null
 )
+
+@Serializable
+data class TmdbCollectionDto(val id: Long, val parts: List<TmdbMultiResultDto> = emptyList())
 
 @Serializable
 data class TmdbEpisodeRefDto(

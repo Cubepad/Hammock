@@ -32,6 +32,7 @@ import app.hammock.ui.common.UndoableActions
 import app.hammock.ui.search.FakeRecentSearches
 import app.hammock.ui.search.SearchViewModel
 import app.hammock.ui.theme.HammockTheme
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -73,7 +74,15 @@ class HomeScreenTest {
 
     private fun show() {
         val handle = SavedStateHandle()
-        val homeVm = HomeViewModel(handle, media, progress, UndoableActions(progress, AppMessenger()), lists)
+        val homeVm =
+            HomeViewModel(
+                handle,
+                media,
+                progress,
+                UndoableActions(progress, AppMessenger()),
+                lists,
+                Dispatchers.Main
+            )
         val searchVm = SearchViewModel(handle, media, lists, FakeRecentSearches(), AppMessenger())
         val snackbar = SnackbarHostState()
         compose.setContent {

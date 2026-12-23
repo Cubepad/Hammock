@@ -7,7 +7,9 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import app.hammock.di.SettingsDataStore
 import app.hammock.domain.model.AppSettings
+import app.hammock.domain.model.MediaType
 import app.hammock.domain.model.ThemeMode
+import app.hammock.domain.model.WaitingSort
 import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -49,6 +51,15 @@ class SettingsRepository @Inject constructor(@SettingsDataStore private val data
         dataStore.edit { it[EPISODE_STILLS] = show }
     }
 
+    /** How a shelf orders what's waiting on it; each media type keeps its own. */
+    fun waitingSort(type: MediaType): Flow<WaitingSort> = dataStore.data
+        .map { prefs -> WaitingSort.entries.firstOrNull { it.name == prefs[sortKey(type)] } ?: WaitingSort.RECENT }
+        .distinctUntilChanged()
+
+    suspend fun setWaitingSort(type: MediaType, sort: WaitingSort) {
+        dataStore.edit { it[sortKey(type)] = sort.name }
+    }
+
     /** The day release alerts last checked, so the next check only reports what is newer. */
     suspend fun lastReleaseCheck(): LocalDate? =
         dataStore.data.first()[LAST_RELEASE_CHECK]?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
@@ -63,5 +74,7 @@ class SettingsRepository @Inject constructor(@SettingsDataStore private val data
         val RELEASE_ALERTS = booleanPreferencesKey("release_alerts")
         val LAST_RELEASE_CHECK = stringPreferencesKey("last_release_check")
         val EPISODE_STILLS = booleanPreferencesKey("episode_stills")
+
+        fun sortKey(type: MediaType) = stringPreferencesKey("waiting_sort_${type.name}")
     }
 }

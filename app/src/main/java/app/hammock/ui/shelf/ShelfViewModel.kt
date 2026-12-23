@@ -6,20 +6,27 @@ import androidx.lifecycle.viewModelScope
 import app.hammock.data.remote.NetworkResult
 import app.hammock.data.repository.MediaRepository
 import app.hammock.data.repository.ProgressRepository
+import app.hammock.data.repository.SettingsRepository
+import app.hammock.di.WorkDispatcher
 import app.hammock.domain.model.MediaItem
 import app.hammock.domain.model.MediaType
 import app.hammock.domain.model.Status
+import app.hammock.domain.model.WaitingSort
+import app.hammock.domain.rules.WaitingRules
 import app.hammock.ui.common.UndoableActions
 import app.hammock.ui.components.InProgressEntry
-import app.hammock.ui.components.progressSummary
+import app.hammock.ui.components.onTheGo
 import app.hammock.ui.search.ResultRow
 import app.hammock.ui.search.SearchViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.LocalDate
 import javax.inject.Inject
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -29,6 +36,7 @@ data class ShelfUiState(
     val loading: Boolean = true,
     val inProgress: List<InProgressEntry> = emptyList(),
     val wantTo: List<MediaItem> = emptyList(),
+    val sort: WaitingSort = WaitingSort.RECENT,
     val finished: List<MediaItem> = emptyList(),
     val totalCount: Int = 0,
     /** This week's popular titles of the type, shown under an empty or sparse shelf. */
@@ -48,7 +56,9 @@ class ShelfViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val media: MediaRepository,
     private val progress: ProgressRepository,
-    private val undoable: UndoableActions
+    private val undoable: UndoableActions,
+    private val settings: SettingsRepository,
+    @WorkDispatcher work: CoroutineDispatcher
 ) : ViewModel() {
 
     val type: MediaType =
@@ -61,26 +71,46 @@ class ShelfViewModel @Inject constructor(
     ) { titles, keys -> titles.map { ResultRow(it, keys[it.key], adding = false) } }
         .onStart { emit(emptyList()) }
 
-    val uiState: StateFlow<ShelfUiState> = combine(
+    private val inProgress = combine(
         media.observeByType(type),
         progress.observeAllProgress(),
         progress.observeEpisodeCounts(),
+        progress.observeReturned()
+    ) { items, progressById, counts, returned ->
+        items to onTheGo(items, progressById, counts, returned)
+            .map { (item, summary) -> InProgressEntry(item, summary) }
+    }
+
+    val uiState: StateFlow<ShelfUiState> = combine(
+        inProgress,
+        settings.waitingSort(type),
         popular
-    ) { items, progressById, counts, popular ->
+    ) { (items, inProgress), sort, popular ->
+        val onTheGo = inProgress.map { it.item.id }.toSet()
         ShelfUiState(
             type = type,
             loading = false,
-            inProgress = items.filter { it.status == Status.IN_PROGRESS }
-                .map { InProgressEntry(it, progressSummary(it, progressById[it.id], counts[it.id])) }
-                .sortedByDescending { progressById[it.item.id]?.updatedAt ?: it.item.startedAt },
-            wantTo = items.filter { it.status == Status.WANT },
+            inProgress = inProgress,
+            wantTo = WaitingRules.sort(items.filter { it.status == Status.WANT }, sort, LocalDate.now()),
+            sort = sort,
             finished = items.filter {
-                it.status == Status.FINISHED
+                // One that has come back is above, with what's on the go.
+                it.status == Status.FINISHED && it.id !in onTheGo
             }.sortedByDescending { it.finishedAt }.take(MAX_FINISHED),
             totalCount = items.size,
             popular = popular
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), ShelfUiState(type))
+    }
+        // Sorting and filtering the library happens off the main thread, so a big one can't cause stutter.
+        .flowOn(work)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), ShelfUiState(type))
+
+    fun sortWaiting(sort: WaitingSort) {
+        viewModelScope.launch {
+            settings.setWaitingSort(type, sort)
+            if (sort == WaitingSort.SHORTEST && type == MediaType.GAME) media.fillInLengths(uiState.value.wantTo)
+        }
+    }
 
     /** The Continue card's one-tap step; see [ProgressRepository.quickStep]. */
     fun quickStep(item: MediaItem) {

@@ -7,6 +7,7 @@ import app.hammock.data.remote.NetworkResult
 import app.hammock.data.repository.ListRepository
 import app.hammock.data.repository.MediaRepository
 import app.hammock.data.repository.ProgressRepository
+import app.hammock.di.WorkDispatcher
 import app.hammock.domain.model.MediaItem
 import app.hammock.domain.model.MediaListSummary
 import app.hammock.domain.model.MediaMetadata
@@ -26,6 +27,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.LocalDate
 import javax.inject.Inject
 import kotlin.random.Random
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,6 +36,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -65,6 +68,9 @@ data class HomeUiState(
 ) {
     val isEmpty: Boolean get() = !loading && libraryCount == 0
     val canPick: Boolean get() = pickPool.isNotEmpty()
+
+    /** Where Tonight sits on the page: after Now, when there is one, and your lists. */
+    val tonightIndex: Int get() = if (now.isEmpty()) 1 else 2
 }
 
 /**
@@ -78,7 +84,8 @@ class HomeViewModel @Inject constructor(
     private val media: MediaRepository,
     private val progress: ProgressRepository,
     private val undoable: UndoableActions,
-    lists: ListRepository
+    lists: ListRepository,
+    @WorkDispatcher work: CoroutineDispatcher
 ) : ViewModel() {
 
     private var random: Random = Random.Default
@@ -99,9 +106,12 @@ class HomeViewModel @Inject constructor(
     private val library = combine(
         media.observeLibrary(),
         progress.observeAllProgress(),
-        progress.observeEpisodeCounts()
-    ) { items, progressById, counts ->
-        val now = onTheGo(items, progressById, counts).map { (item, summary) -> InProgressEntry(item, summary) }
+        progress.observeEpisodeCounts(),
+        progress.observeReturned()
+    ) { items, progressById, counts, returned ->
+        val now = onTheGo(items, progressById, counts, returned).map { (item, summary) ->
+            InProgressEntry(item, summary)
+        }
         items to now
     }
 
@@ -144,7 +154,15 @@ class HomeViewModel @Inject constructor(
             popularType = type,
             popular = popular
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), HomeUiState())
+    }
+        // Sorting and filtering the library happens off the main thread, so a big one can't cause stutter.
+        .flowOn(work)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), HomeUiState())
+
+    init {
+        // Shows you're watching or finished may have aired something new since the app was last open.
+        viewModelScope.launch { progress.checkForNewEpisodes() }
+    }
 
     fun setBudget(budget: TimeBudget) {
         savedStateHandle[BUDGET_KEY] = budget.name

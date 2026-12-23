@@ -21,6 +21,7 @@ import app.hammock.domain.model.Status
 import app.hammock.ui.components.ScreenSection
 import app.hammock.ui.home.PopularTile
 import app.hammock.ui.search.ResultRow
+import app.hammock.ui.search.ResultRowItem
 import app.hammock.ui.search.SearchListPicker
 import app.hammock.ui.search.SearchViewModel
 import app.hammock.ui.theme.HammockTheme
@@ -62,6 +63,29 @@ fun rememberTitleExtras(
     )
 }
 
+/** After finishing a movie: the next one in its series, ready to save or open. */
+@Composable
+internal fun NextInSeries(
+    extras: TitleExtrasUi,
+    next: ResultRow,
+    modifier: Modifier = Modifier,
+    beforeLeaving: () -> Unit = {}
+) {
+    ResultRowItem(
+        row = next.copy(adding = next.key in extras.adding),
+        onAdd = { status -> extras.onAdd(next, status) },
+        onOpen = {
+            beforeLeaving()
+            extras.onOpen(next)
+        },
+        onChooseLists = {
+            beforeLeaving()
+            extras.onChooseLists(next)
+        },
+        modifier = modifier.testTag(NEXT_IN_SERIES_TAG)
+    )
+}
+
 /** A row of titles like this one, each with a one-tap add. */
 @Composable
 internal fun MoreLikeThis(extras: TitleExtrasUi, index: Int, modifier: Modifier = Modifier) {
@@ -90,3 +114,4 @@ internal fun MoreLikeThis(extras: TitleExtrasUi, index: Int, modifier: Modifier 
 }
 
 const val MORE_LIKE_THIS_TAG = "more-like-this"
+const val NEXT_IN_SERIES_TAG = "next-in-series"

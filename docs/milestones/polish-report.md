@@ -319,3 +319,36 @@ Checked on the emulator with animations slowed 10x: tab taps, back from a tab to
 - **The About page and the year in review share card** show the real icon, drawn from the launcher's own layers (`AppLogo`).
 - **Notifications** use a solid version with two folds, because the status bar allows only one colour.
 - The source artwork is in `design/fabric-icon`; the old icon's is gone.
+
+## Round 17: small refinements
+
+- **Search bar:** the X sits inside the bar and closes the search. The separate Cancel button is gone.
+- **Page titles** start on the same edge as the content below them, on tabs and on pages with a back button.
+- **Floating bar:** the fade behind it is now solid, so nothing shows around or below it.
+- **Finished shows:** something with nothing left to watch, read or play goes after the rest on Home, the shelves and the widget, and its button says "Finish".
+- **Long titles:** the big card grows for a two-line title. Before, the button was squashed from 40 dp to 10 dp.
+- **Posters fading in** redraw only the picture, without recomposing the tile on every frame.
+- **Smaller touches:** titles on a shelf say "Out now" for 30 days after release, a finished show no longer also says 100%, the add and list buttons in search have more room between them, and the Books title lines up with the other tabs.
+- **Sorting** for Home and the shelves runs off the main thread.
+
+Checks: 205 tests passed (3 new), with ktlint and the debug build. Seen on the emulator in dark and light.
+
+## Round 18: game lengths, series, endless games
+
+- **Game lengths:** game pages show about how long a game takes, from IGDB's `game_time_to_beats` (the normal run, or the story alone). Contradictory reports, like Fortnite's, count as unknown. Games in progress show about how much is left, Tonight shows the length, and with a time chosen its shortest games come first. Stored in the existing `runtimeMinutes`, so there is no migration. Games saved earlier pick it up when opened, or at their weekly refresh.
+- **Next in the series:** finishing a movie offers the next one in its TMDB collection that you haven't finished, in the finish sheet and on its page. Undated movies are left out.
+- **Games that never end:** "Track how far you are" on a game's page turns off its percent, bar and +5% step on Home, the shelf and the widget. The "Where you are" note, or "Playing", takes the percent's place. Stored as -1 minus the percent, so turning it on again returns to the old value and backups carry it. No migration.
+
+Checks: 217 tests pass (12 new), with ktlint and the debug and benchmark builds. Seen on the emulator in dark. The startup profile was made again, with the release calendar added to its journey: median cold start 229 ms against 256 ms with the old one (12 starts each), which is within the spread between runs, so no real change.
+
+## Round 19: share to Hammock, returning shows, sorting, shortcuts
+
+- **Share to Hammock:** Hammock is in the share sheet for text and links, and in the menu for selected text ("Find in Hammock"). `ShareRules` finds the title in what other apps send: YouTube trailer names, page titles, headlines, and the words in a link's own address. Each likely title is searched until one comes back by the same name, which goes first.
+  - A TMDB or Open Library link opens that exact title. If no guess is sure, the others are offered as buttons; if a link names nothing, the page asks for the title.
+  - The shared link is never opened, so nothing is sent anywhere but the usual three sources. That also means a bare YouTube or IMDb link can't be recognised. IMDb numbers aren't looked up, because IMDb data is off limits.
+  - Back returns to the app the share came from.
+- **Returning shows:** a finished show with episodes that aired after you finished it is back on Home, the TV shelf and the widget as "New season · S2" (or "New episodes"). Its + starts it again, with Undo. It works from saved episodes, so there is no migration. When Home opens, shows you're watching or have finished are checked for new episodes, at most once a day each and 15 at a time.
+- **Sorting Up next:** recently added (as before), waiting longest, shortest, or newest release, remembered for each shelf. "Shortest" shows each length, and looks up lengths for games saved before Round 18.
+- **App icon shortcuts:** Search, and Pick for me, which makes a pick and scrolls to it.
+
+Checks: 251 tests pass (34 new), with ktlint and the debug and benchmark builds. Seen on the emulator in dark: shares from YouTube, Steam, Goodreads and article text, adding and undoing, rotation, selected text, a returning show, sorting, and both shortcuts. Shares were sent as test messages rather than from the real apps, and light mode was not looked at.

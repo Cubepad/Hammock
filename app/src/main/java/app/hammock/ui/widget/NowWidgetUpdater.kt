@@ -31,9 +31,10 @@ class NowWidgetUpdater @Inject constructor(
             combine(
                 media.observeLibrary(),
                 progress.observeAllProgress(),
-                progress.observeEpisodeCounts()
-            ) { items, progressById, counts ->
-                onTheGo(items, progressById, counts).map { (item, summary) ->
+                progress.observeEpisodeCounts(),
+                progress.observeReturned()
+            ) { items, progressById, counts, returned ->
+                onTheGo(items, progressById, counts, returned).map { (item, summary) ->
                     listOf(item.id, item.title, item.imageRef, item.totalUnits, summary)
                 }
             }

@@ -72,7 +72,7 @@ data class NowWidgetEntry(
     val label: String?,
     val fraction: Float?,
     val poster: Bitmap?,
-    /** What the step button says aloud, or null when the item has no step (movies). */
+    /** What the step button says aloud, or null when the item has no step (movies, endless games). */
     val step: String?,
     /** True when the step finishes the item rather than moving it on. */
     val stepFinishes: Boolean
@@ -108,8 +108,9 @@ class NowWidget : GlanceAppWidget() {
         val items = deps.media().observeLibrary().first()
         val progress = deps.progress().observeAllProgress().first()
         val counts = deps.progress().observeEpisodeCounts().first()
+        val returned = deps.progress().observeReturned().first()
         val res = context.resources
-        return onTheGo(items, progress, counts).take(MAX_ITEMS).map { (item, summary) ->
+        return onTheGo(items, progress, counts, returned).take(MAX_ITEMS).map { (item, summary) ->
             val finishes = summary?.complete == true
             NowWidgetEntry(
                 itemId = item.id,
@@ -117,7 +118,8 @@ class NowWidget : GlanceAppWidget() {
                 label = progressText(res, item, summary),
                 fraction = summary?.fraction,
                 poster = poster(context, ImageUrls.poster(item.source, item.imageRef, ImageUrls.Size.THUMB)),
-                step = stepDescription(context, item.type, item.title, finishes),
+                step = stepDescription(context, item.type, item.title, finishes)
+                    .takeUnless { item.type == MediaType.GAME && summary?.percent == null },
                 stepFinishes = finishes
             )
         }
@@ -151,12 +153,7 @@ class NowWidgetReceiver : GlanceAppWidgetReceiver() {
 /** The step button's spoken label, matching the Continue card's, or null for movies. */
 private fun stepDescription(context: Context, type: MediaType, title: String, finishes: Boolean): String? {
     if (finishes) {
-        val verb = when (type) {
-            MediaType.BOOK -> R.string.detail_mark_read
-            MediaType.GAME -> R.string.detail_mark_played
-            else -> R.string.detail_mark_watched
-        }
-        return "${context.getString(verb)}: $title"
+        return context.getString(R.string.action_finish_description, title)
     }
     return when (type) {
         MediaType.TV -> context.getString(R.string.shelf_step_tv_description, title)

@@ -2,6 +2,7 @@ package app.hammock.data.remote.tmdb
 
 import app.hammock.data.remote.ApiCredentials
 import app.hammock.data.remote.NetworkResult
+import app.hammock.data.remote.getOrNull
 import app.hammock.data.remote.map
 import app.hammock.data.remote.safeApiCall
 import app.hammock.domain.model.EpisodeMetadata
@@ -53,14 +54,12 @@ class TmdbRemoteDataSource @Inject constructor(private val api: TmdbApi, private
 
     override suspend fun extras(id: String, tv: Boolean): NetworkResult<TitleExtras> {
         val numericId = id.toLongOrNull() ?: return NetworkResult.NotFound
+        if (tv) return call { api.tvWithRecommendations(numericId).toExtras() }
         return call {
-            if (tv) {
-                api.tvWithRecommendations(
-                    numericId
-                ).toExtras()
-            } else {
-                api.movieWithRecommendations(numericId).toExtras()
-            }
+            val movie = api.movieWithRecommendations(numericId)
+            // The series is a second call, made only for movies that have one. Without it the rest still shows.
+            val series = movie.collection?.let { safeApiCall { api.collection(it.id).toSeries() }.getOrNull() }
+            movie.toExtras().copy(series = series.orEmpty())
         }
     }
 

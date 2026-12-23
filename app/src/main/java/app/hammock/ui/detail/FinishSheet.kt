@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
@@ -62,7 +64,8 @@ internal fun FinishSheet(
     justFinished: Boolean,
     onRate: (Int) -> Unit,
     onDate: (LocalDate) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    extras: TitleExtrasUi = TitleExtrasUi()
 ) {
     val spacing = HammockTheme.spacing
     val zone = ZoneId.systemDefault()
@@ -77,6 +80,7 @@ internal fun FinishSheet(
             verticalArrangement = Arrangement.spacedBy(spacing.md),
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = spacing.screenEdge)
                 .padding(bottom = spacing.xl)
         ) {
@@ -116,6 +120,15 @@ internal fun FinishSheet(
                     label = { Text(if (earlier) longDate(finished) else stringResource(R.string.finish_pick_date)) },
                     leadingIcon = { Icon(painterResource(R.drawable.ic_schedule), contentDescription = null) }
                 )
+            }
+            extras.state.next?.takeIf { justFinished }?.let { next ->
+                Text(
+                    stringResource(R.string.detail_next_in_series),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(top = spacing.sm)
+                )
+                NextInSeries(extras, next, beforeLeaving = onDismiss)
             }
             Button(
                 onClick = onDismiss,

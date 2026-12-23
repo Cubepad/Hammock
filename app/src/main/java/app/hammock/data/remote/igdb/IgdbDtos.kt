@@ -17,6 +17,10 @@ data class IgdbGameDto(
     @SerialName("similar_games") val similarGames: List<IgdbGameDto> = emptyList()
 )
 
+/** How long players took to finish a game, in seconds: the story alone, and with some extras. */
+@Serializable
+data class IgdbTimeToBeatDto(val hastily: Long? = null, val normally: Long? = null)
+
 @Serializable
 data class IgdbCoverDto(@SerialName("image_id") val imageId: String? = null)
 

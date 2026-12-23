@@ -59,7 +59,7 @@ fun MacrobenchmarkScope.openAndBack(prefix: String) {
     device.waitForIdle()
 }
 
-/** The everyday path: Home, every shelf, an item page, History and Settings. */
+/** The everyday path: Home, every shelf, an item page, the calendar, History and Settings. */
 fun MacrobenchmarkScope.everydayJourney() {
     waitForHome()
     scrollMainList()
@@ -69,6 +69,7 @@ fun MacrobenchmarkScope.everydayJourney() {
         scrollMainList()
     }
     openTab("Home")
+    openAndBack("Release calendar")
     openAndBack("History")
     openAndBack("Settings")
 }

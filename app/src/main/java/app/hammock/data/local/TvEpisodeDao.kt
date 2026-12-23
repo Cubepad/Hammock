@@ -28,6 +28,15 @@ interface TvEpisodeDao {
     )
     fun observeWatchedCounts(): Flow<List<WatchedCountRow>>
 
+    /** Regular episodes of finished shows that have a date and aren't ticked off, to spot new ones. */
+    @Query(
+        """
+        SELECT * FROM tv_episodes WHERE season > 0 AND watched = 0 AND airDate IS NOT NULL
+        AND itemId IN (SELECT id FROM media_items WHERE status = 'FINISHED')
+        """
+    )
+    fun observeUnwatchedOfFinished(): Flow<List<TvEpisodeEntity>>
+
     /** Regular episodes airing on or after [from], soonest first, for the release calendar. */
     @Query("SELECT * FROM tv_episodes WHERE season > 0 AND airDate >= :from ORDER BY airDate, season, episode")
     fun observeAiringFrom(from: LocalDate): Flow<List<TvEpisodeEntity>>

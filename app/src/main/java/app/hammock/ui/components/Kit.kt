@@ -393,7 +393,7 @@ private fun TabHeader(
                 val placeable = measurable.measure(constraints.copy(minHeight = height, maxHeight = height))
                 layout(placeable.width, height) { placeable.place(0, 0) }
             }
-            .padding(horizontal = spacing.lg)
+            .padding(horizontal = spacing.screenEdge)
     ) {
         // The buttons line up with the title, not with the title and summary together, and keep a
         // clear gap from it.
@@ -402,27 +402,27 @@ private fun TabHeader(
             Spacer(Modifier.width(spacing.lg))
             Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm), content = actions)
         }
-        if (subtitle != null) {
-            // The summary folds away as well as fading, so the collapsed bar centres the title row
-            // on its own instead of leaving room for an invisible line.
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .layout { measurable, constraints ->
-                        val placeable = measurable.measure(constraints)
-                        val height = lerp(placeable.height.toFloat(), 0f, collapse.fraction).roundToInt()
-                        layout(placeable.width, height) { placeable.place(0, 0) }
-                    }
-                    .graphicsLayer {
-                        clip = true
-                        alpha = 1f - collapse.fraction * 1.5f
-                    }
-            )
-        }
+        // The summary folds away as well as fading, so the collapsed bar centres the title row
+        // on its own instead of leaving room for an invisible line. With no summary (an empty
+        // shelf, or one still loading) its line stays, so the title sits at one height on every tab.
+        Text(
+            text = subtitle.orEmpty(),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .layout { measurable, constraints ->
+                    val placeable = measurable.measure(constraints)
+                    val height = lerp(placeable.height.toFloat(), 0f, collapse.fraction).roundToInt()
+                    layout(placeable.width, height) { placeable.place(0, 0) }
+                }
+                .graphicsLayer {
+                    clip = true
+                    alpha = 1f - collapse.fraction * 1.5f
+                }
+                .then(if (subtitle == null) Modifier.clearAndSetSemantics { } else Modifier)
+        )
     }
 }
 
@@ -443,7 +443,7 @@ private fun PageHeader(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(HEADER_COLLAPSED)
-                .padding(horizontal = spacing.lg)
+                .padding(horizontal = spacing.screenEdge)
         ) {
             leading()
             // The small title arrives once the large one has mostly folded away.
@@ -479,7 +479,7 @@ private fun PageHeader(
                     clip = true
                     alpha = 1f - collapse.fraction * 1.5f
                 }
-                .padding(start = spacing.lg, end = spacing.lg, top = spacing.xs)
+                .padding(start = spacing.screenEdge, end = spacing.screenEdge, top = spacing.xs)
         ) {
             LargeTitle(title, collapse = null)
             if (subtitle != null) {
@@ -591,7 +591,8 @@ fun SkyScaffold(
 
 /**
  * The feature card: the item's own poster, blurred and shaded towards the poster's colour, behind
- * white content. One per screen at most.
+ * white content. One per screen at most. It is [featureHeight] tall, and grows when its words need more
+ * room (a two-line title), so nothing inside is ever squashed.
  */
 @Composable
 fun FeatureCard(
@@ -609,9 +610,11 @@ fun FeatureCard(
     )
     val shape = HammockTheme.tokens.featureShape
     Box(
-        modifier
+        // Content is at least as tall as the card, so filling it still centres things.
+        propagateMinConstraints = true,
+        modifier = modifier
             .fillMaxWidth()
-            .height(featureHeight())
+            .heightIn(min = featureHeight())
             .clip(shape)
             .border(1.dp, OnFeature.copy(alpha = 0.14f), shape)
     ) {
@@ -623,7 +626,7 @@ fun FeatureCard(
             size = ImageUrls.Size.THUMB,
             keepAspectRatio = false,
             modifier = Modifier
-                .fillMaxSize()
+                .matchParentSize()
                 .graphicsLayer {
                     scaleX = BACKDROP_ZOOM
                     scaleY = BACKDROP_ZOOM

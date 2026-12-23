@@ -10,12 +10,10 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -30,7 +28,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -129,7 +126,8 @@ import kotlinx.coroutines.flow.filter
 
 /**
  * The search bar for one media type, or for everything when [type] is null. At rest it is a soft pill with a sunset-gradient search
- * badge; when focused it lifts, gains a primary outline, and a Cancel button slides in beside it.
+ * badge; when focused it lifts, gains a primary outline, and shows an X at its end that clears the
+ * text and closes the search.
  */
 @Composable
 fun SearchField(
@@ -149,91 +147,81 @@ fun SearchField(
     val outlineWidth by animateDpAsState(if (focused) 2.dp else 1.dp, label = "outline-width")
     val lift by animateDpAsState(if (focused) 10.dp else 3.dp, hammockSpring(), label = "lift")
     val hint = stringResource(type?.searchHintRes() ?: R.string.search_hint_all)
-    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Surface(
-            shape = CircleShape,
-            color = HammockTheme.cardColor,
-            shadowElevation = lift,
-            border = BorderStroke(outlineWidth, outline),
+    Surface(
+        shape = CircleShape,
+        color = HammockTheme.cardColor,
+        shadowElevation = lift,
+        border = BorderStroke(outlineWidth, outline),
+        modifier = modifier
+            .fillMaxWidth()
+            // Grows with large fonts so the two-line hint below is never cut.
+            .heightIn(min = SEARCH_HEIGHT)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
-                .weight(1f)
-                // Grows with large fonts so the two-line hint below is never cut.
                 .heightIn(min = SEARCH_HEIGHT)
+                .padding(start = spacing.sm, end = spacing.xs)
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
+            Box(
+                contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .heightIn(min = SEARCH_HEIGHT)
-                    .padding(start = spacing.sm, end = spacing.xs)
+                    .size(SEARCH_BADGE)
+                    .background(scheme.primary, CircleShape)
             ) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .size(SEARCH_BADGE)
-                        .background(scheme.primary, CircleShape)
-                ) {
-                    Icon(painterResource(R.drawable.ic_search), contentDescription = null, tint = scheme.onPrimary)
-                }
-                BasicTextField(
-                    state = query,
-                    lineLimits = TextFieldLineLimits.SingleLine,
-                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = scheme.onSurface),
-                    cursorBrush = SolidColor(scheme.primary),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    onKeyboardAction = {
-                        keyboard?.hide()
-                        focusManager.clearFocus()
-                    },
-                    decorator = { field ->
-                        Box(contentAlignment = Alignment.CenterStart) {
-                            if (query.text.isEmpty()) {
-                                Text(
-                                    hint,
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = scheme.onSurfaceVariant,
-                                    // With large fonts the hint wraps onto a second line instead of being cut.
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            field()
-                        }
-                    },
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(horizontal = spacing.md)
-                        .focusRequester(focusRequester)
-                        .onFocusChanged {
-                            focused = it.isFocused
-                            onFocusChange(it.isFocused)
-                        }
-                        .semantics { contentDescription = hint }
-                        .testTag(SearchTestTags.FIELD)
-                )
-                AnimatedVisibility(
-                    visible = query.text.isNotEmpty(),
-                    enter = scaleIn(hammockSpring()) + fadeIn(),
-                    exit = scaleOut() + fadeOut()
-                ) {
-                    IconButton(onClick = onClear) {
-                        Icon(painterResource(R.drawable.ic_close), stringResource(R.string.search_clear))
-                    }
-                }
+                Icon(painterResource(R.drawable.ic_search), contentDescription = null, tint = scheme.onPrimary)
             }
-        }
-        AnimatedVisibility(
-            visible = focused || query.text.isNotEmpty(),
-            enter = expandHorizontally(hammockSpring()) + fadeIn(),
-            exit = shrinkHorizontally() + fadeOut()
-        ) {
-            TextButton(
-                onClick = {
-                    onClear()
+            BasicTextField(
+                state = query,
+                lineLimits = TextFieldLineLimits.SingleLine,
+                textStyle = MaterialTheme.typography.bodyLarge.copy(color = scheme.onSurface),
+                cursorBrush = SolidColor(scheme.primary),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                onKeyboardAction = {
                     keyboard?.hide()
                     focusManager.clearFocus()
                 },
-                modifier = Modifier.padding(start = spacing.xs)
-            ) { Text(stringResource(R.string.action_cancel), style = MaterialTheme.typography.titleSmall) }
+                decorator = { field ->
+                    Box(contentAlignment = Alignment.CenterStart) {
+                        if (query.text.isEmpty()) {
+                            Text(
+                                hint,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = scheme.onSurfaceVariant,
+                                // With large fonts the hint wraps onto a second line instead of being cut.
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        field()
+                    }
+                },
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = spacing.md)
+                    .focusRequester(focusRequester)
+                    .onFocusChanged {
+                        focused = it.isFocused
+                        onFocusChange(it.isFocused)
+                    }
+                    .semantics { contentDescription = hint }
+                    .testTag(SearchTestTags.FIELD)
+            )
+            AnimatedVisibility(
+                visible = focused || query.text.isNotEmpty(),
+                enter = scaleIn(hammockSpring()) + fadeIn(),
+                exit = scaleOut() + fadeOut()
+            ) {
+                IconButton(
+                    onClick = {
+                        onClear()
+                        keyboard?.hide()
+                        focusManager.clearFocus()
+                    }
+                ) {
+                    Icon(painterResource(R.drawable.ic_close), stringResource(R.string.search_close))
+                }
+            }
         }
     }
 }
@@ -442,7 +430,8 @@ private fun TopResultCard(
             Column(
                 Modifier
                     .weight(1f)
-                    .fillMaxHeight()
+                    // As tall as the card allows, so the buttons sit at its bottom edge.
+                    .heightIn(min = featureHeight() - spacing.card * 2)
                     .padding(start = spacing.lg, top = spacing.xs)
             ) {
                 Column(
@@ -518,6 +507,8 @@ internal fun ResultRowItem(
         extra = { if (showType) MediaTypeChip(meta.type) }
     ) {
         AddState(row, onAdd, onFeature = false)
+        // Clear space between the two, so neither is hit by mistake.
+        Spacer(Modifier.height(HammockTheme.spacing.sm))
         IconButton(onClick = onChooseLists) {
             Icon(
                 painterResource(R.drawable.ic_more_vert),

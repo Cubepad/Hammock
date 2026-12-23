@@ -18,6 +18,8 @@ import app.hammock.domain.model.MediaMetadata
 import app.hammock.domain.model.MediaType
 import app.hammock.domain.model.Source
 import app.hammock.domain.model.Status
+import app.hammock.domain.rules.ShareRules
+import app.hammock.domain.rules.SharedTitle
 import app.hammock.ui.common.AppMessage
 import app.hammock.ui.common.AppMessenger
 import app.hammock.ui.common.SecondaryAction
@@ -78,6 +80,9 @@ class SearchViewModel @Inject constructor(
     private val picker = MutableStateFlow<ListPickerState?>(null)
     private var lastResults: SearchResults? = null
 
+    /** Set when another app shared the title being looked for, to put its best match first. */
+    private var shared: SharedTitle? = null
+
     private val normalizedQuery: Flow<String> = snapshotFlow { query.text.toString() }
         .map { it.trim() }
         .distinctUntilChanged()
@@ -114,6 +119,12 @@ class SearchViewModel @Inject constructor(
 
     /** Puts a recent search back in the field. */
     fun useRecent(text: String) = query.setTextAndPlaceCursorAtEnd(text)
+
+    /** Searches for [title], found in what another app [shared]. */
+    fun findShared(title: String, shared: SharedTitle) {
+        this.shared = shared
+        query.setTextAndPlaceCursorAtEnd(title)
+    }
 
     fun clearRecent() {
         viewModelScope.launch { recent.clear() }
@@ -241,6 +252,7 @@ class SearchViewModel @Inject constructor(
         }
         val rows = results?.items.orEmpty()
             .filter { it.type in types }
+            .let { found -> shared?.let { ShareRules.rank(found, query.text.toString(), it) { m -> m } } ?: found }
             .map { ResultRow(it, library[it.key], it.key in adding) }
         val notices = (run as? SearchRun.Done)?.results?.failures?.let(::notices).orEmpty()
         val phase = when (run) {

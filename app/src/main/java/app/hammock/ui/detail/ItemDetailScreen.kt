@@ -116,6 +116,7 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -160,7 +161,9 @@ import app.hammock.ui.components.ListRow
 import app.hammock.ui.components.MediaTypeChip
 import app.hammock.ui.components.Pill
 import app.hammock.ui.components.PosterImage
+import app.hammock.ui.components.ScreenSection
 import app.hammock.ui.components.Ticket
+import app.hammock.ui.components.aboutDuration
 import app.hammock.ui.components.groupedShape
 import app.hammock.ui.components.keepsakeStamp
 import app.hammock.ui.components.nameRes
@@ -193,6 +196,9 @@ interface ItemDetailActions {
 
     fun stepPage(delta: Int)
     fun setPercent(percent: Int)
+
+    /** Turns a game's percent off or back on. */
+    fun setEndless(endless: Boolean)
     fun setMovieWatched(watched: Boolean)
     fun setFinishedDate(date: LocalDate)
     fun editLists()
@@ -218,6 +224,9 @@ private class ViewModelActions(private val vm: ItemDetailViewModel) : ItemDetail
 
     override fun stepPage(delta: Int) = vm.stepPage(delta)
     override fun setPercent(percent: Int) = vm.setPercent(percent)
+    override fun setEndless(endless: Boolean) {
+        vm.setEndless(endless)
+    }
     override fun setMovieWatched(watched: Boolean) = vm.setMovieWatched(watched)
     override fun setFinishedDate(date: LocalDate) = vm.setFinishedDate(date)
     override fun editLists() = vm.openListPicker()
@@ -296,7 +305,8 @@ fun ItemDetailScreen(
                 justFinished = finish.fresh,
                 onRate = actions::rate,
                 onDate = actions::setFinishedDate,
-                onDismiss = finish::close
+                onDismiss = finish::close,
+                extras = extras
             )
         }
     }
@@ -500,13 +510,26 @@ private fun DetailContent(
             }
 
             MediaType.GAME -> item(key = "game") {
-                GameProgressCard(state.progress, milestoneNote, actions::setPercent, edge.entrance(3))
+                GameProgressCard(
+                    state.progress,
+                    milestoneNote,
+                    actions::setPercent,
+                    actions::setEndless,
+                    edge.entrance(3)
+                )
             }
 
             MediaType.MOVIE -> Unit
         }
         if (item.status == Status.FINISHED) {
             item(key = "rating") { RatingCard(item.rating, actions::rate, edge.entrance(4)) }
+            extras.state.next?.let { next ->
+                item(key = "next") {
+                    ScreenSection(title = stringResource(R.string.detail_next_in_series), index = 5) {
+                        NextInSeries(extras, next, edge)
+                    }
+                }
+            }
         }
         item(key = "yours") { YourRows(state, note, actions::editLists, edge.entrance(5)) }
         if (extras.state.similar.isNotEmpty()) {
@@ -846,9 +869,14 @@ private fun ScorePill(score: Double) {
 @Composable
 private fun lengthLabel(item: HeroInfo): String? = when (item.type) {
     MediaType.MOVIE -> item.runtimeMinutes?.let { runtimeLabel(it) }
+
     MediaType.TV -> item.totalUnits?.let { pluralStringResource(R.plurals.detail_episodes, it, it) }
+
     MediaType.BOOK -> item.totalUnits?.let { pluralStringResource(R.plurals.detail_pages, it, it) }
-    MediaType.GAME -> null
+
+    MediaType.GAME -> item.runtimeMinutes?.let {
+        stringResource(R.string.duration_about, aboutDuration(LocalResources.current, it))
+    }
 }
 
 @Composable
@@ -943,8 +971,11 @@ private fun nextStep(state: ItemDetailUiState, item: MediaItem, actions: ItemDet
             stringResource(
                 when (item.type) {
                     MediaType.BOOK -> R.string.detail_mark_read
+
                     MediaType.GAME -> R.string.detail_mark_played
-                    else -> R.string.detail_mark_watched
+
+                    // Every episode is watched, so what's left is to finish the show.
+                    else -> R.string.action_finish
                 }
             ),
             R.drawable.ic_check_circle
@@ -1498,35 +1529,47 @@ private fun GameProgressCard(
     progress: Progress?,
     milestoneNote: TextFieldState,
     onPercent: (Int) -> Unit,
+    onEndless: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val tracked = progress?.endless != true
     val saved = progress?.percent ?: 0
     var value by remember(saved) { mutableFloatStateOf(saved.toFloat()) }
     DetailCard(stringResource(R.string.detail_progress), modifier) {
-        Text(
-            stringResource(R.string.progress_percent, value.toInt()),
-            style = MaterialTheme.typography.displaySmallEmphasized,
-            color = MaterialTheme.colorScheme.primary
-        )
-        val percentLabel = stringResource(R.string.progress_percent, value.toInt())
-        val sliderLabel = stringResource(R.string.detail_game_progress)
-        Slider(
-            value = value,
-            onValueChange = { value = it },
-            onValueChangeFinished = { onPercent(value.toInt()) },
-            valueRange = 0f..100f,
-            steps = 19,
-            modifier = Modifier.semantics {
-                contentDescription = sliderLabel
-                stateDescription = percentLabel
+        AnimatedVisibility(visible = tracked) {
+            Column {
+                Text(
+                    stringResource(R.string.progress_percent, value.toInt()),
+                    style = MaterialTheme.typography.displaySmallEmphasized,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                val percentLabel = stringResource(R.string.progress_percent, value.toInt())
+                val sliderLabel = stringResource(R.string.detail_game_progress)
+                Slider(
+                    value = value,
+                    onValueChange = { value = it },
+                    onValueChangeFinished = { onPercent(value.toInt()) },
+                    valueRange = 0f..100f,
+                    steps = 19,
+                    modifier = Modifier.semantics {
+                        contentDescription = sliderLabel
+                        stateDescription = percentLabel
+                    }
+                )
             }
-        )
+        }
         OutlinedTextField(
             state = milestoneNote,
             label = { Text(stringResource(R.string.detail_milestone)) },
             placeholder = { Text(stringResource(R.string.detail_milestone_hint)) },
             lineLimits = TextFieldLineLimits.SingleLine,
             modifier = Modifier.fillMaxWidth()
+        )
+        ListRow(
+            title = stringResource(R.string.detail_track_percent),
+            supporting = stringResource(R.string.detail_track_percent_hint),
+            checked = tracked,
+            onClick = { onEndless(tracked) }
         )
     }
 }
@@ -1712,6 +1755,7 @@ private object NoActions : ItemDetailActions {
 
     override fun stepPage(delta: Int) = Unit
     override fun setPercent(percent: Int) = Unit
+    override fun setEndless(endless: Boolean) = Unit
     override fun setMovieWatched(watched: Boolean) = Unit
     override fun setFinishedDate(date: LocalDate) = Unit
     override fun editLists() = Unit

@@ -16,6 +16,7 @@ import app.hammock.testutil.InMemoryDataStore
 import app.hammock.testutil.MutableClock
 import app.hammock.testutil.TestListNames
 import app.hammock.testutil.book
+import app.hammock.testutil.game
 import app.hammock.testutil.inMemoryDatabase
 import app.hammock.testutil.movie
 import java.time.Instant
@@ -59,6 +60,7 @@ class BackupTest {
         media.setNote(heat, "The diner scene")
         val anathem = media.addToLibrary(book("OL1W", "Anathem"))
         progress.setPage(anathem, 120)
+        progress.setEndless(media.addToLibrary(game("7", "Avatar Legends")), true)
         val favourites = lists.createList("Favourites")
         lists.addItemToList(favourites, heat)
         lists.addItemToList(favourites, anathem)

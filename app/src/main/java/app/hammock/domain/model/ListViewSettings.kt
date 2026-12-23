@@ -6,6 +6,9 @@ import kotlinx.serialization.Serializable
 @Serializable
 enum class ListSort { MANUAL, DATE_ADDED, TITLE, YEAR, RATING }
 
+/** The order of what's waiting on a shelf. RECENT, the latest addition first, is the usual one. */
+enum class WaitingSort { RECENT, LONGEST_WAIT, SHORTEST, NEWEST }
+
 /** Runtime limits offered by the filter sheet, in minutes. */
 @Serializable
 enum class RuntimeLimit(val maxMinutes: Int) { UNDER_1H(60), UNDER_2H(120), UNDER_3H(180) }

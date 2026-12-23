@@ -124,4 +124,15 @@ class TonightRulesTest {
         val picks = (0 until 30).map { TonightRules.pick(items, TimeBudget.ANY, Random(it))?.id }
         assertNotEquals(1, picks.toSet().size)
     }
+
+    @Test
+    fun withATimeChosenTheShortestGameComesFirst() {
+        val items = listOf(
+            item(1, MediaType.GAME),
+            item(2, MediaType.GAME, runtime = 4000),
+            item(3, MediaType.GAME, runtime = 480)
+        )
+        assertEquals(listOf(3L, 2L, 1L), TonightRules.suggestions(items, TimeBudget.ONE_HOUR).map { it.id })
+        assertEquals(listOf(1L, 2L, 3L), TonightRules.suggestions(items, TimeBudget.ANY).map { it.id })
+    }
 }

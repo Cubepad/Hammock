@@ -70,7 +70,15 @@ class HomeViewModelTest {
     }
 
     private fun TestScope.open(): Pair<HomeViewModel, () -> HomeUiState> {
-        val vm = HomeViewModel(SavedStateHandle(), media, progress, UndoableActions(progress, AppMessenger()), lists)
+        val vm =
+            HomeViewModel(
+                SavedStateHandle(),
+                media,
+                progress,
+                UndoableActions(progress, AppMessenger()),
+                lists,
+                dispatcher
+            )
         vm.useRandom(Random(7))
         backgroundScope.launch(dispatcher) { vm.uiState.collect {} }
         advanceUntilIdle()

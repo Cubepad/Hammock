@@ -104,7 +104,8 @@ private fun NowRow(entry: InProgressEntry, shape: Shape, onOpen: () -> Unit, onQ
     val scheme = MaterialTheme.colorScheme
     val where = listOfNotNull(
         progressLabel(item, entry.summary),
-        entry.summary?.fraction?.takeIf { item.type != MediaType.GAME }?.let {
+        // Once nothing's left, "All caught up" and the full bar already say 100%.
+        entry.summary?.takeIf { item.type != MediaType.GAME && !it.complete }?.fraction?.let {
             stringResource(R.string.progress_percent, (it * 100).roundToInt())
         }
     ).joinToString(", ").ifEmpty { null }
@@ -177,7 +178,9 @@ private fun ContinueCard(
     val percent = entry.summary?.fraction?.let { (it * 100).roundToInt() }
     val detail = listOfNotNull(
         progressText,
-        percent?.takeIf { item.type != MediaType.GAME }?.let { stringResource(R.string.progress_percent, it) }
+        percent?.takeIf {
+            item.type != MediaType.GAME && entry.summary?.complete != true
+        }?.let { stringResource(R.string.progress_percent, it) }
     ).joinToString(", ")
     val left = leftLabel(item, entry.summary)
     val label = listOfNotNull(stringResource(item.type.continueRes()), item.title, detail, left).joinToString(", ")
@@ -241,8 +244,8 @@ private fun ContinueCard(
                             .padding(top = spacing.gutter)
                     )
                 }
-                Spacer(Modifier.height(spacing.lg))
                 stepLabel(item, entry.summary)?.let { step ->
+                    Spacer(Modifier.height(spacing.lg))
                     FeatureButton(
                         text = step.text,
                         icon = step.icon,
@@ -260,20 +263,20 @@ private data class StepLabel(val text: String, val description: String, @Drawabl
 
 /**
  * The step for a card: the next episode, pages or percent, or, once there's nothing left to step
- * through, "Mark as watched" to stamp it. Null for movies.
+ * through, "Finish" to stamp it. Null for movies
+ * and for games with no percent.
  */
 @Composable
 private fun stepLabel(item: MediaItem, summary: ProgressSummary?): StepLabel? {
     if (summary?.complete == true) {
-        val text = stringResource(
-            when (item.type) {
-                MediaType.BOOK -> R.string.detail_mark_read
-                MediaType.GAME -> R.string.detail_mark_played
-                else -> R.string.detail_mark_watched
-            }
+        return StepLabel(
+            stringResource(R.string.action_finish),
+            stringResource(R.string.action_finish_description, item.title),
+            R.drawable.ic_check
         )
-        return StepLabel(text, item.title, R.drawable.ic_check)
     }
+    // A game with its progress turned off has nothing to step.
+    if (item.type == MediaType.GAME && summary != null && summary.percent == null) return null
     val (text, description) = item.type.quickStepLabel() ?: return null
     return StepLabel(text, stringResource(description, item.title), R.drawable.ic_add)
 }

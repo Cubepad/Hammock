@@ -19,6 +19,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -82,11 +83,13 @@ fun PosterImage(
     // as the picture settles from a slight zoom.
     var instant by remember(url) { mutableStateOf(false) }
     val still = reduceMotion()
-    val develop by animateFloatAsState(
+    // Read only while drawing, so a poster fading in redraws its picture without recomposing the tile.
+    val develop = animateFloatAsState(
         targetValue = if (loaded) 1f else 0f,
         animationSpec = if (instant || still) snap() else tween(DEVELOP_MS, easing = FastOutSlowInEasing),
         label = "develop"
     )
+    val developing by remember { derivedStateOf { develop.value < 1f } }
     val tint = HammockTheme.mediaTints.forType(type)
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -109,7 +112,7 @@ fun PosterImage(
             ),
         contentAlignment = Alignment.Center
     ) {
-        if (develop < 1f) {
+        if (developing) {
             Icon(
                 painter = painterResource(type.iconRes()),
                 contentDescription = null,
@@ -120,14 +123,10 @@ fun PosterImage(
         }
         if (url != null) {
             val request = remember(url) { ImageRequest.Builder(context).data(url).build() }
-            val saturation = remember(develop) {
-                if (develop >= 1f) null else ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(develop) })
-            }
             AsyncImage(
                 model = request,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                colorFilter = saturation,
                 onSuccess = { state ->
                     instant = state.result.dataSource == DataSource.MEMORY_CACHE
                     loaded = true
@@ -140,8 +139,14 @@ fun PosterImage(
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
-                        alpha = (develop * 1.6f).coerceAtMost(1f)
-                        val zoom = 1f + DEVELOP_ZOOM * (1f - develop)
+                        val shown = develop.value
+                        alpha = (shown * 1.6f).coerceAtMost(1f)
+                        colorFilter = if (shown >= 1f) {
+                            null
+                        } else {
+                            ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(shown) })
+                        }
+                        val zoom = 1f + DEVELOP_ZOOM * (1f - shown)
                         scaleX = zoom
                         scaleY = zoom
                     }

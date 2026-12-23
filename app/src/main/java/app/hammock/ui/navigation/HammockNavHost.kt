@@ -2,6 +2,7 @@ package app.hammock.ui.navigation
 
 import android.content.Context
 import android.view.RoundedCorner
+import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterExitState
@@ -71,7 +72,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.dropUnlessResumed
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavDestination
@@ -82,6 +85,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import app.hammock.Arrival
 import app.hammock.R
 import app.hammock.data.repository.MediaRepository
 import app.hammock.domain.model.MediaMetadata
@@ -103,6 +107,8 @@ import app.hammock.ui.review.YearReviewRoute
 import app.hammock.ui.settings.AboutScreen
 import app.hammock.ui.settings.LicencesScreen
 import app.hammock.ui.settings.SettingsRoute
+import app.hammock.ui.share.ShareRoute
+import app.hammock.ui.share.ShareViewModel
 import app.hammock.ui.shelf.ShelfRoute
 import app.hammock.ui.studio.StudioRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -211,6 +217,10 @@ private fun MediaMetadata.titleDestination() = TitleDestination(
 @Serializable
 data class StudioDestination(val id: Long, val name: String, val kind: String, val type: String)
 
+/** What another app shared. Field names match [ShareViewModel]'s keys. */
+@Serializable
+data class SharedDestination(val text: String? = null, val subject: String? = null)
+
 /** App-wide messages (undo after removing an item). */
 @HiltViewModel
 class AppViewModel @Inject constructor(private val messenger: AppMessenger, private val media: MediaRepository) :
@@ -234,21 +244,36 @@ class AppViewModel @Inject constructor(private val messenger: AppMessenger, priv
 @Composable
 fun HammockApp(
     modifier: Modifier = Modifier,
-    openItemId: Long? = null,
+    arrival: Arrival? = null,
     appViewModel: AppViewModel = hiltViewModel()
 ) {
     val navController = rememberNavController()
     // Opened from a notification or the widget: show that item, with Home behind it for back.
-    LaunchedEffect(openItemId) {
-        if (openItemId != null) navController.navigate(ItemDetailDestination(openItemId))
+    LaunchedEffect(arrival) {
+        if (arrival is Arrival.Item) navController.navigate(ItemDetailDestination(arrival.id))
+    }
+    // A share opens its own page with nothing behind it, so back returns to the app it came from.
+    val start: Any = remember(arrival) {
+        (arrival as? Arrival.Shared)?.let { SharedDestination(it.text, it.subject) } ?: HomeDestination
+    }
+    var homeArrival by remember(arrival) { mutableStateOf(arrival) }
+    val activity = LocalActivity.current
+    val goBack: () -> Unit = {
+        if (navController.previousBackStackEntry == null) activity?.finish() else navController.popBackStack()
     }
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val scrollSignals = remember { mutableStateMapOf<TopTab, Int>() }
-    LaunchedEffect(appViewModel) {
-        appViewModel.messages.collect { message ->
-            launch { showMessage(context, snackbarHostState, message, appViewModel::undo) }
+    // Only while on screen: a share runs in its own copy of this screen, and its messages are not
+    // for the one waiting behind it.
+    LifecycleStartEffect(appViewModel) {
+        val collecting = lifecycleScope.launch {
+            appViewModel.messages.collect { message ->
+                scope.launch { showMessage(context, snackbarHostState, message, appViewModel::undo) }
+            }
         }
+        onStopOrDispose { collecting.cancel() }
     }
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentTab = backStackEntry?.destination?.topTab()
@@ -284,7 +309,7 @@ fun HammockApp(
             Box(Modifier.fillMaxSize()) {
                 NavHost(
                     navController = navController,
-                    startDestination = HomeDestination,
+                    startDestination = start,
                     // Tabs are peers, so moving between them (including back to Home) is a plain
                     // crossfade. Pages use Google's full-screen back motion. See PageMotion. The
                     // system gesture drives both through NavHost.
@@ -317,7 +342,9 @@ fun HammockApp(
                             onOpenList = { navController.navigate(ListDetailDestination(it)) },
                             onOpenHistory = { navController.navigate(HistoryDestination) },
                             onOpenCalendar = { navController.navigate(CalendarDestination) },
-                            onOpenSettings = { navController.navigate(SettingsDestination) }
+                            onOpenSettings = { navController.navigate(SettingsDestination) },
+                            arrival = homeArrival,
+                            onArrived = { homeArrival = null }
                         )
                     }
                     screen<MoviesShelf> { shelfTab(MediaType.MOVIE) }
@@ -326,58 +353,58 @@ fun HammockApp(
                     screen<BooksShelf> { shelfTab(MediaType.BOOK) }
                     screen<ListsDestination> {
                         ListsRoute(
-                            onBack = dropUnlessResumed { navController.popBackStack() },
+                            onBack = dropUnlessResumed(block = goBack),
                             onOpenList = { navController.navigate(ListDetailDestination(it)) }
                         )
                     }
                     screen<ListDetailDestination> {
                         ListDetailRoute(
-                            onBack = dropUnlessResumed { navController.popBackStack() },
+                            onBack = dropUnlessResumed(block = goBack),
                             onOpenItem = { navController.navigate(ItemDetailDestination(it)) }
                         )
                     }
                     screen<HistoryDestination> {
                         HistoryRoute(
-                            onBack = dropUnlessResumed { navController.popBackStack() },
+                            onBack = dropUnlessResumed(block = goBack),
                             onOpenItem = { navController.navigate(ItemDetailDestination(it)) },
                             onOpenReview = { navController.navigate(YearReviewDestination(it)) }
                         )
                     }
                     screen<YearReviewDestination> {
                         YearReviewRoute(
-                            onBack = dropUnlessResumed { navController.popBackStack() },
+                            onBack = dropUnlessResumed(block = goBack),
                             snackbarHostState = snackbarHostState
                         )
                     }
                     screen<CalendarDestination> {
                         CalendarRoute(
-                            onBack = dropUnlessResumed { navController.popBackStack() },
+                            onBack = dropUnlessResumed(block = goBack),
                             onOpenItem = { navController.navigate(ItemDetailDestination(it)) }
                         )
                     }
                     screen<SettingsDestination> {
                         SettingsRoute(
                             snackbarHostState = snackbarHostState,
-                            onBack = dropUnlessResumed { navController.popBackStack() },
+                            onBack = dropUnlessResumed(block = goBack),
                             onOpenLicences = { navController.navigate(LicencesDestination) },
                             onOpenAbout = { navController.navigate(AboutDestination) }
                         )
                     }
                     screen<AboutDestination> {
-                        AboutScreen(onBack = dropUnlessResumed { navController.popBackStack() })
+                        AboutScreen(onBack = dropUnlessResumed(block = goBack))
                     }
                     screen<LicencesDestination> {
-                        LicencesScreen(onBack = dropUnlessResumed { navController.popBackStack() })
+                        LicencesScreen(onBack = dropUnlessResumed(block = goBack))
                     }
                     screen<ItemDetailDestination> {
                         ItemDetailRoute(
-                            onBack = dropUnlessResumed { navController.popBackStack() },
+                            onBack = dropUnlessResumed(block = goBack),
                             extras = titleExtras()
                         )
                     }
                     screen<TitleDestination> {
                         TitleRoute(
-                            onBack = dropUnlessResumed { navController.popBackStack() },
+                            onBack = dropUnlessResumed(block = goBack),
                             onSaved = { id ->
                                 navController.navigate(ItemDetailDestination(id)) {
                                     popUpTo<TitleDestination> { inclusive = true }
@@ -386,16 +413,28 @@ fun HammockApp(
                             extras = titleExtras()
                         )
                     }
+                    screen<SharedDestination> {
+                        ShareRoute(
+                            onBack = dropUnlessResumed(block = goBack),
+                            onOpenItem = { navController.navigate(ItemDetailDestination(it)) },
+                            onOpenTitle = { navController.navigate(it.titleDestination()) },
+                            onTarget = { target ->
+                                val page = target.libraryId?.let(::ItemDetailDestination)
+                                    ?: target.metadata.titleDestination()
+                                navController.navigate(page) { popUpTo<SharedDestination> { inclusive = true } }
+                            }
+                        )
+                    }
                     screen<StudioDestination> {
                         StudioRoute(
-                            onBack = dropUnlessResumed { navController.popBackStack() },
+                            onBack = dropUnlessResumed(block = goBack),
                             onOpenItem = { navController.navigate(ItemDetailDestination(it)) },
                             onOpenTitle = { navController.navigate(it.titleDestination()) }
                         )
                     }
                 }
 
-                // Lists fade out under the floating bar instead of running into it.
+                // Lists fade out completely under the floating bar, so nothing shows around or below it.
                 AnimatedVisibility(
                     visible = currentTab != null,
                     enter = PageMotion.barEnter,
@@ -410,8 +449,8 @@ fun HammockApp(
                             .background(
                                 Brush.verticalGradient(
                                     0f to background.copy(alpha = 0f),
-                                    BAR_SCRIM_SOLID_FROM to background.copy(alpha = BAR_SCRIM_ALPHA),
-                                    1f to background.copy(alpha = BAR_SCRIM_ALPHA)
+                                    BAR_SCRIM_SOLID_FROM to background,
+                                    1f to background
                                 )
                             )
                     )
@@ -572,8 +611,7 @@ private object PageMotion {
 
 private val MIN_PAGE_CORNER = 28.dp
 private val BAR_GAP = 12.dp
-private const val BAR_SCRIM_SOLID_FROM = 0.55f
-private const val BAR_SCRIM_ALPHA = 0.92f
+private const val BAR_SCRIM_SOLID_FROM = 0.45f
 
 private suspend fun showMessage(
     context: Context,

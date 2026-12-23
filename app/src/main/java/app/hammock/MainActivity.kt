@@ -29,13 +29,9 @@ class MainActivity : ComponentActivity() {
         // The settings file is tiny; reading it before the first frame means a dark-mode choice
         // never flashes the light theme on launch.
         val initial = runBlocking { settingsRepository.settings.first() }
-        // A notification or the widget can ask for one item's page; only on a fresh start, so
-        // rotating the phone does not open it again.
-        val openItemId = if (savedInstanceState == null) {
-            intent.getLongExtra(AppIntents.EXTRA_ITEM_ID, 0L).takeIf { it > 0L }
-        } else {
-            null
-        }
+        // What a notification, the widget, a shortcut or a share asked for. Acted on only on a fresh
+        // start, so rotating the phone doesn't repeat it; a share is where the app starts, so it stays.
+        val arrival = AppIntents.read(intent).takeIf { savedInstanceState == null || it is Arrival.Shared }
         enableEdgeToEdge()
         setContent {
             val settings by settingsRepository.settings.collectAsStateWithLifecycle(initial)
@@ -53,7 +49,7 @@ class MainActivity : ComponentActivity() {
                 onDispose {}
             }
             HammockTheme(darkTheme = dark, dynamicColor = settings.dynamicColor) {
-                HammockApp(openItemId = openItemId)
+                HammockApp(arrival = arrival)
             }
         }
     }

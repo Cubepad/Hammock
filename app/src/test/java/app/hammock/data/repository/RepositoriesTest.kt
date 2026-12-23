@@ -449,4 +449,37 @@ class RepositoriesTest {
     }
 
     // endregion
+
+    @Test
+    fun turningAGamesProgressOffRemovesItsStepAndKeepsWhereItWas() = runTest {
+        val id = media.addToLibrary(game("7"))
+        progress.setPercent(id, 40)
+        progress.setEndless(id, true)
+        progress.setMilestoneNote(id, "Gold rank")
+        val off = requireNotNull(progress.observeProgress(id).first())
+        assertTrue(off.endless)
+        assertNull(off.percent)
+        assertEquals("Gold rank", off.milestoneNote)
+        assertEquals(QuickStep.None, progress.quickStep(requireNotNull(media.getItem(id))))
+        progress.setEndless(id, true)
+
+        progress.setEndless(id, false)
+        val on = requireNotNull(progress.observeProgress(id).first())
+        assertFalse(on.endless)
+        assertEquals(40, on.percent)
+    }
+
+    @Test
+    fun turningProgressOffDoesNotStartAGameOrFinishAFullOne() = runTest {
+        val id = media.addToLibrary(game("7"))
+        progress.setEndless(id, true)
+        assertEquals(Status.WANT, media.getItem(id)?.status)
+        progress.setEndless(id, false)
+        assertEquals(0, progress.observeProgress(id).first()?.percent)
+
+        progress.setPercent(id, 100)
+        progress.setEndless(id, true)
+        assertEquals(QuickStep.None, progress.quickStep(requireNotNull(media.getItem(id))))
+        assertEquals(Status.IN_PROGRESS, media.getItem(id)?.status)
+    }
 }

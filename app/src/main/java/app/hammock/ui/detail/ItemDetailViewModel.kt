@@ -20,6 +20,7 @@ import app.hammock.domain.model.Status
 import app.hammock.domain.model.TvEpisode
 import app.hammock.domain.rules.EpisodeRef
 import app.hammock.domain.rules.ProgressRules
+import app.hammock.domain.rules.ReleaseRules
 import app.hammock.ui.common.AppMessage
 import app.hammock.ui.common.AppMessenger
 import app.hammock.ui.common.UndoableActions
@@ -143,7 +144,10 @@ class ItemDetailViewModel @Inject constructor(
             }
             launch { autosave(note) { media.setNote(itemId, it) } }
             launch { autosave(milestoneNote) { progressRepository.setMilestoneNote(itemId, it) } }
-            media.refresh(itemId)
+            // Games saved before lengths were fetched pick theirs up the first time they're opened.
+            val missingLength = item.type == MediaType.GAME && item.runtimeMinutes == null &&
+                item.releaseDate != null && ReleaseRules.isOut(item.releaseDate, LocalDate.now())
+            media.refresh(itemId, force = missingLength)
             if (item.type == MediaType.TV &&
                 progressRepository.observeEpisodes(itemId).first().isEmpty()
             ) {
@@ -224,6 +228,8 @@ class ItemDetailViewModel @Inject constructor(
     fun stepPage(delta: Int) = launch { progressRepository.stepPage(itemId, delta) }
 
     fun setPercent(percent: Int) = launch { progressRepository.setPercent(itemId, percent) }
+
+    fun setEndless(endless: Boolean) = launch { progressRepository.setEndless(itemId, endless) }
 
     fun setMovieWatched(watched: Boolean) = launch {
         val status = if (watched) Status.FINISHED else Status.WANT

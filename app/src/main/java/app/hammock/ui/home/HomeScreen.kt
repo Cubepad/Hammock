@@ -17,6 +17,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -53,8 +54,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -82,6 +86,7 @@ import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.hammock.Arrival
 import app.hammock.R
 import app.hammock.data.remote.ImageUrls
 import app.hammock.domain.model.MediaItem
@@ -118,6 +123,7 @@ import app.hammock.ui.components.labelRes
 import app.hammock.ui.components.lines
 import app.hammock.ui.components.pluralLabelRes
 import app.hammock.ui.components.rememberHeaderCollapse
+import app.hammock.ui.components.runtimeText
 import app.hammock.ui.components.scoreText
 import app.hammock.ui.motion.reduceMotion
 import app.hammock.ui.motion.screenReaderOn
@@ -139,6 +145,7 @@ import java.time.Instant
 import java.time.LocalTime
 import kotlin.random.Random
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 
 @Composable
 fun HomeRoute(
@@ -151,6 +158,8 @@ fun HomeRoute(
     onOpenHistory: () -> Unit = {},
     onOpenCalendar: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
+    arrival: Arrival? = null,
+    onArrived: () -> Unit = {},
     homeViewModel: HomeViewModel = hiltViewModel(),
     searchViewModel: SearchViewModel = hiltViewModel()
 ) {
@@ -183,7 +192,9 @@ fun HomeRoute(
             onUseRecent = searchViewModel::useRecent,
             onClearRecent = searchViewModel::clearRecent,
             onRememberQuery = searchViewModel::rememberQuery
-        )
+        ),
+        arrival = arrival,
+        onArrived = onArrived
     )
     SearchListPicker(search, searchViewModel)
 }
@@ -231,7 +242,9 @@ fun HomeScreen(
     actions: HomeActions,
     modifier: Modifier = Modifier,
     adding: Set<MediaKey> = emptySet(),
-    scrollToTopSignal: Int = 0
+    scrollToTopSignal: Int = 0,
+    arrival: Arrival? = null,
+    onArrived: () -> Unit = {}
 ) {
     val spacing = HammockTheme.spacing
     var fieldFocused by rememberSaveable { mutableStateOf(false) }
@@ -258,6 +271,25 @@ fun HomeScreen(
             listState.animateScrollToItem(0)
             collapse.expand()
         }
+    }
+    // Opened from one of the app icon's shortcuts.
+    val latest by rememberUpdatedState(state)
+    LaunchedEffect(arrival, state.loading) {
+        when {
+            arrival == Arrival.Search -> searchFocus.requestFocus()
+
+            arrival == Arrival.Pick && !state.loading -> {
+                actions.onPick()
+                if (!state.isEmpty) listState.animateScrollToItem(state.tonightIndex)
+                if (state.canPick) {
+                    snapshotFlow { latest.pick }.first { it != null }
+                    listState.scrollToEndOf(state.tonightIndex)
+                }
+            }
+
+            else -> return@LaunchedEffect
+        }
+        onArrived()
     }
     SkyScaffold(
         collapse = collapse,
@@ -327,6 +359,15 @@ fun HomeScreen(
             else -> HomeContent(state, adding, listState, actions, onSearch = { searchFocus.requestFocus() })
         }
     }
+}
+
+/** Scrolls until the end of item [index] clears the floating bar: that's where a pick lands. */
+private suspend fun LazyListState.scrollToEndOf(index: Int) {
+    // A pick that was only just made is laid out on the next frame.
+    repeat(2) { withFrameNanos {} }
+    val item = layoutInfo.visibleItemsInfo.firstOrNull { it.index == index } ?: return
+    val hidden = item.offset + item.size - (layoutInfo.viewportEndOffset - layoutInfo.afterContentPadding)
+    if (hidden > 0) animateScrollBy(hidden.toFloat())
 }
 
 @Composable
@@ -544,15 +585,20 @@ private fun PickCard(
     }
 }
 
-/** "Movie, 1 h 48 min", "TV show, 45 min episodes", "Book, 320 pages" or "Game, 2024". */
+/** "Movie, 1 h 48 min", "TV show, 45 min episodes", "Book, 320 pages" or "Game, about 14 h". */
 @Composable
 private fun tonightMeta(item: MediaItem): String {
     val type = stringResource(item.type.labelRes())
     val length = when (item.type) {
         MediaType.MOVIE -> item.runtimeMinutes?.let { runtimeText(it) }
+
         MediaType.TV -> item.runtimeMinutes?.let { stringResource(R.string.home_episode_length, runtimeText(it)) }
+
         MediaType.BOOK -> item.totalUnits?.let { pluralStringResource(R.plurals.detail_pages, it, it) }
-        MediaType.GAME -> item.year?.toString()
+
+        MediaType.GAME -> item.runtimeMinutes?.let {
+            stringResource(R.string.duration_about_inline, aboutDuration(LocalResources.current, it))
+        } ?: item.year?.toString()
     }
     return listOfNotNull(type, length).joinToString(", ")
 }
@@ -575,13 +621,6 @@ private fun tonightSupporting(item: MediaItem): String? {
     return item.runtimeMinutes?.let {
         stringResource(R.string.left_with_time, episodes, aboutDuration(LocalResources.current, count * it))
     } ?: episodes
-}
-
-@Composable
-private fun runtimeText(minutes: Int): String = if (minutes >= MINUTES_PER_HOUR) {
-    stringResource(R.string.detail_runtime_hm, minutes / MINUTES_PER_HOUR, minutes % MINUTES_PER_HOUR)
-} else {
-    stringResource(R.string.detail_runtime_m, minutes)
 }
 
 private fun TimeBudget.labelRes(): Int = when (this) {
@@ -893,7 +932,6 @@ private fun greetingRes(hour: Int = LocalTime.now().hour): Int = when (hour) {
 private val MORNING = 5..11
 private val AFTERNOON = 12..17
 private val EVENING = 18..22
-private const val MINUTES_PER_HOUR = 60
 private val LIST_CARD = 172.dp
 private val ALL_LISTS_TILE = 120.dp
 private val ALL_LISTS_ICON = 56.dp

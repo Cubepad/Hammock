@@ -2,6 +2,7 @@ package app.hammock.data.remote.igdb
 
 import app.hammock.data.remote.ApiCredentials
 import app.hammock.data.remote.NetworkResult
+import app.hammock.data.remote.getOrNull
 import app.hammock.data.remote.safeApiCall
 import app.hammock.domain.model.MediaMetadata
 import java.time.Clock
@@ -42,10 +43,19 @@ class IgdbRemoteDataSource @Inject constructor(
         val result =
             withToken { auth -> games(auth, IgdbQueries.byId(numericId)).firstNotNullOfOrNull { it.toMetadata() } }
         return when (result) {
-            is NetworkResult.Success -> result.data?.let { NetworkResult.Success(it) } ?: NetworkResult.NotFound
+            is NetworkResult.Success -> result.data?.let {
+                NetworkResult.Success(it.copy(runtimeMinutes = minutesToBeat(numericId)))
+            } ?: NetworkResult.NotFound
+
             is NetworkResult.Failure -> result
         }
     }
+
+    /** An extra on top of the details: when it can't be fetched the game simply goes without. */
+    private suspend fun minutesToBeat(id: Long): Int? = withToken { auth ->
+        api.timesToBeat(credentials.igdbClientId, auth, IgdbQueries.timeToBeat(id).toRequestBody(TEXT))
+            .firstNotNullOfOrNull { it.toMinutes() }
+    }.getOrNull()
 
     override suspend fun similar(id: String): NetworkResult<List<MediaMetadata>> {
         val numericId = id.toLongOrNull() ?: return NetworkResult.NotFound

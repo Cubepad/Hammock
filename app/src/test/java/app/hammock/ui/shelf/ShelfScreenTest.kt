@@ -12,17 +12,20 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.lifecycle.SavedStateHandle
 import app.hammock.data.local.HammockDatabase
 import app.hammock.data.remote.NetworkResult
 import app.hammock.data.repository.ListRepository
 import app.hammock.data.repository.MediaRepository
 import app.hammock.data.repository.ProgressRepository
+import app.hammock.data.repository.SettingsRepository
 import app.hammock.domain.model.MediaType
 import app.hammock.domain.model.Source
 import app.hammock.testutil.FakeIgdb
 import app.hammock.testutil.FakeOpenLibrary
 import app.hammock.testutil.FakeTmdb
+import app.hammock.testutil.InMemoryDataStore
 import app.hammock.testutil.MutableClock
 import app.hammock.testutil.TestListNames
 import app.hammock.testutil.book
@@ -34,6 +37,7 @@ import app.hammock.ui.search.FakeRecentSearches
 import app.hammock.ui.search.SearchTestTags
 import app.hammock.ui.search.SearchViewModel
 import app.hammock.ui.theme.HammockTheme
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -66,7 +70,15 @@ class ShelfScreenTest {
         tmdb.searchResult = NetworkResult.Success(listOf(movie("1", "Dune: Part Two")))
         openLibrary.searchResult = NetworkResult.Success(listOf(book("OL1W", "Dune")))
         val handle = SavedStateHandle(mapOf(SearchViewModel.TYPE_KEY to MediaType.MOVIE.name))
-        val shelfVm = ShelfViewModel(handle, media, progress, UndoableActions(progress, AppMessenger()))
+        val shelfVm =
+            ShelfViewModel(
+                handle,
+                media,
+                progress,
+                UndoableActions(progress, AppMessenger()),
+                SettingsRepository(InMemoryDataStore(emptyPreferences())),
+                Dispatchers.Main
+            )
         searchVm = SearchViewModel(handle, media, lists, FakeRecentSearches(), AppMessenger())
         val snackbar = SnackbarHostState()
         compose.setContent {

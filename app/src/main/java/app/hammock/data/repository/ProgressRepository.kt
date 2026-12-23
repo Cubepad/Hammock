@@ -4,10 +4,13 @@ import androidx.room.withTransaction
 import app.hammock.data.local.HammockDatabase
 import app.hammock.data.local.ProgressEntity
 import app.hammock.data.local.TvEpisodeEntity
+import app.hammock.data.local.isEndless
 import app.hammock.data.local.toDomain
+import app.hammock.data.local.withEndless
 import app.hammock.data.remote.NetworkResult
 import app.hammock.data.remote.map
 import app.hammock.data.remote.tmdb.TmdbDataSource
+import app.hammock.data.remote.tmdb.TvShowDetails
 import app.hammock.domain.model.MediaItem
 import app.hammock.domain.model.MediaType
 import app.hammock.domain.model.Progress
@@ -15,12 +18,17 @@ import app.hammock.domain.model.Status
 import app.hammock.domain.model.TvEpisode
 import app.hammock.domain.rules.EpisodeRef
 import app.hammock.domain.rules.ProgressRules
+import app.hammock.domain.rules.ReturnedShow
+import app.hammock.domain.rules.ReturningRules
 import java.time.Clock
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
@@ -79,6 +87,74 @@ class ProgressRepository @Inject constructor(
     /** Episodes of every show airing on or after [from], soonest first. */
     fun observeAiringFrom(from: LocalDate): Flow<List<TvEpisode>> =
         episodeDao.observeAiringFrom(from).map { it.map(TvEpisodeEntity::toDomain) }
+
+    // region Returning shows
+
+    /** Shows you finished that have come back since, with what's new. */
+    fun observeReturned(): Flow<Map<Long, ReturnedShow>> = combine(
+        itemDao.observeByStatus(Status.FINISHED),
+        episodeDao.observeUnwatchedOfFinished()
+    ) { finished, episodes ->
+        val today = LocalDate.now(clock)
+        val byShow = episodes.map(TvEpisodeEntity::toDomain).groupBy { it.itemId }
+        finished.mapNotNull { show ->
+            val on = show.finishedAt?.atZone(clock.zone)?.toLocalDate() ?: return@mapNotNull null
+            byShow[show.id]?.let { ReturningRules.returned(it, on, today) }?.let { show.id to it }
+        }.toMap()
+    }.distinctUntilChanged()
+
+    /**
+     * Looks for new episodes of the shows you're watching or have finished, each at most once a day
+     * and the longest unchecked first. Stops at the first sign that the connection is down.
+     */
+    suspend fun checkForNewEpisodes() {
+        val before = clock.instant().minus(CHECK_INTERVAL)
+        val due = itemDao.getAll()
+            .filter { it.type == MediaType.TV && (it.status == Status.FINISHED || it.status == Status.IN_PROGRESS) }
+            .filter { it.lastRefreshedAt.isBefore(before) }
+            .sortedBy { it.lastRefreshedAt }
+            .take(MAX_CHECKS)
+        for (show in due) {
+            when (val result = media.refreshShow(show.id)) {
+                is NetworkResult.Success -> syncNewEpisodes(show.id, result.data)
+                NetworkResult.NetworkError, NetworkResult.RateLimited, NetworkResult.AuthError -> return
+                NetworkResult.NotFound -> Unit
+            }
+        }
+    }
+
+    /** Fetches the seasons that are new or have grown since a show's episodes were last saved. */
+    suspend fun syncNewEpisodes(itemId: Long, details: TvShowDetails) {
+        val item = itemDao.getById(itemId) ?: return
+        val saved = episodeDao.get(itemId).filter { it.season > 0 }
+        val listed = details.seasons.associate { it.season to it.episodeCount }
+        if (saved.isNotEmpty()) {
+            ReturningRules.seasonsToFetch(saved.groupingBy { it.season }.eachCount(), listed, details.lastAired)
+                .forEach { syncSeason(itemId, it) }
+            return
+        }
+        // Finished without its episodes ever being opened. They only matter once there's a new one,
+        // and then everything up to the day it was finished counts as watched.
+        val finished = item.finishedAt?.atZone(clock.zone)?.toLocalDate() ?: return
+        if (details.lastAired?.airDate?.isAfter(finished) != true) return
+        if (listed.keys.any { syncSeason(itemId, it) is NetworkResult.Failure }) return
+        val seen = episodeDao.get(itemId)
+            .filter { e -> e.season > 0 && e.airDate?.isAfter(finished) == false }
+            .maxWithOrNull(compareBy({ it.season }, { it.episode })) ?: return
+        markWatchedThrough(itemId, seen.season, seen.episode)
+    }
+
+    /**
+     * Picks a finished show back up at its first new episode: that one and everything before it are
+     * watched, and the show is on the go again.
+     */
+    private suspend fun resume(itemId: Long, show: ReturnedShow): EpisodeRef = db.withTransaction {
+        markWatchedThrough(itemId, show.first.season, show.first.episode)
+        media.setStatus(itemId, Status.IN_PROGRESS)
+        EpisodeRef(show.first.season, show.first.episode)
+    }
+
+    // endregion
 
     // region TV
 
@@ -212,6 +288,11 @@ class ProgressRepository @Inject constructor(
         setPercent(itemId, current + delta)
     }
 
+    /** Turns a game's percent off, for games that never end, or back on where it was. */
+    suspend fun setEndless(itemId: Long, endless: Boolean) {
+        db.withTransaction { saveProgress(itemId, start = false) { it.withEndless(endless) } }
+    }
+
     suspend fun setMilestoneNote(itemId: Long, note: String?) {
         db.withTransaction {
             saveProgress(itemId, start = false) { it.copy(milestoneNote = note?.trim()?.takeIf(String::isNotEmpty)) }
@@ -220,9 +301,10 @@ class ProgressRepository @Inject constructor(
 
     /**
      * The one-tap step on Continue cards: the next episode, [BOOK_STEP] pages or [GAME_STEP]
-     * percent. Movies have no step.
+     * percent. Movies and games with progress turned off have no step.
      */
     suspend fun quickStep(item: MediaItem): QuickStep {
+        observeReturned().first()[item.id]?.let { return QuickStep.Episode(resume(item.id, it)) }
         if (isComplete(item)) {
             media.setStatus(item.id, Status.FINISHED)
             return QuickStep.Finished
@@ -248,8 +330,15 @@ class ProgressRepository @Inject constructor(
 
     private suspend fun step(item: MediaItem): QuickStep = when (item.type) {
         MediaType.TV -> advanceEpisode(item.id)?.let { QuickStep.Episode(it) } ?: QuickStep.None
+
         MediaType.BOOK -> QuickStep.Page(stepPage(item.id, BOOK_STEP))
-        MediaType.GAME -> QuickStep.Percent(stepPercent(item.id, GAME_STEP))
+
+        MediaType.GAME -> if (progressDao.get(item.id)?.isEndless == true) {
+            QuickStep.None
+        } else {
+            QuickStep.Percent(stepPercent(item.id, GAME_STEP))
+        }
+
         MediaType.MOVIE -> QuickStep.None
     }
 
@@ -318,5 +407,10 @@ class ProgressRepository @Inject constructor(
         const val GAME_STEP = 5
 
         private const val MAX_PERCENT = 100
+
+        private val CHECK_INTERVAL = Duration.ofDays(1)
+
+        /** Shows looked up in one go; the rest take their turn next time. */
+        private const val MAX_CHECKS = 15
     }
 }

@@ -30,6 +30,10 @@ interface TmdbApi {
     @GET("tv/{id}?append_to_response=recommendations")
     suspend fun tvWithRecommendations(@Path("id") id: Long): TmdbTvDto
 
+    /** Every movie in a series, such as "The Avengers Collection". */
+    @GET("collection/{id}")
+    suspend fun collection(@Path("id") id: Long): TmdbCollectionDto
+
     /** Movies or shows ("movie" or "tv") by a production company or on a network, most popular first. */
     @GET("discover/{kind}?sort_by=popularity.desc")
     suspend fun discover(

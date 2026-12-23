@@ -10,6 +10,7 @@ import app.hammock.domain.model.MediaKey
 import app.hammock.domain.model.MediaType
 import app.hammock.domain.model.Source
 import app.hammock.domain.model.TitleExtras
+import app.hammock.domain.rules.SeriesRules
 import app.hammock.ui.search.ResultRow
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -26,7 +27,9 @@ data class TitleExtrasUiState(
     /** "More like this", each marked when it's already in the library. */
     val similar: List<ResultRow> = emptyList(),
     /** Who made it, each with a page of its own. Movies and shows only. */
-    val makers: List<Maker> = emptyList()
+    val makers: List<Maker> = emptyList(),
+    /** The next movie in the series that isn't finished yet. */
+    val next: ResultRow? = null
 )
 
 /**
@@ -39,13 +42,16 @@ class TitleExtrasViewModel @Inject constructor(savedStateHandle: SavedStateHandl
     ViewModel() {
 
     private val extras = MutableStateFlow(TitleExtras())
+    private var key: MediaKey? = null
 
     val uiState: StateFlow<TitleExtrasUiState> =
-        combine(extras, media.observeLibraryKeys()) { extras, library ->
+        combine(extras, media.observeLibraryKeys(), media.observeFinished()) { extras, library, finished ->
             TitleExtrasUiState(
                 score = extras.score,
                 similar = extras.similar.map { ResultRow(it, library[it.key], adding = false) },
-                makers = extras.makers
+                makers = extras.makers,
+                next = key?.let { SeriesRules.next(extras.series, it, finished.mapTo(HashSet()) { item -> item.key }) }
+                    ?.let { ResultRow(it, library[it.key], adding = false) }
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), TitleExtrasUiState())
 
@@ -61,6 +67,7 @@ class TitleExtrasViewModel @Inject constructor(savedStateHandle: SavedStateHandl
                     requireNotNull(savedStateHandle.get<String>(TitleViewModel.EXTERNAL_ID_KEY))
                 )
             }
+            key = target
             target?.let { media.extras(it).getOrNull() }?.let { extras.value = it }
         }
     }

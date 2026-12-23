@@ -2,6 +2,7 @@ package app.hammock.data.alerts
 
 import app.hammock.data.remote.NetworkResult
 import app.hammock.data.repository.MediaRepository
+import app.hammock.data.repository.ProgressRepository
 import app.hammock.data.repository.SettingsRepository
 import app.hammock.domain.model.MediaType
 import app.hammock.domain.rules.ReleaseAlert
@@ -21,6 +22,7 @@ data class ReleaseCheckResult(val alerts: List<ReleaseAlert>, val complete: Bool
  */
 class ReleaseChecker @Inject constructor(
     private val media: MediaRepository,
+    private val progress: ProgressRepository,
     private val settings: SettingsRepository,
     private val clock: Clock
 ) {
@@ -38,7 +40,10 @@ class ReleaseChecker @Inject constructor(
             .mapNotNull { item ->
                 when (item.type) {
                     MediaType.TV -> when (val result = media.refreshShow(item.id)) {
-                        is NetworkResult.Success -> ReleaseRules.aired(item, result.data.lastAired, since, today)
+                        is NetworkResult.Success -> {
+                            progress.syncNewEpisodes(item.id, result.data)
+                            ReleaseRules.aired(item, result.data.lastAired, since, today)
+                        }
 
                         is NetworkResult.Failure -> {
                             complete = false

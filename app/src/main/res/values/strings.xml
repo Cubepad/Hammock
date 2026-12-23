@@ -23,6 +23,8 @@
     <string name="action_retry">Try again</string>
     <string name="action_back">Back</string>
     <string name="action_cancel">Cancel</string>
+    <string name="action_finish">Finish</string>
+    <string name="action_finish_description">Finish %1$s</string>
     <string name="action_done">Done</string>
     <string name="action_open">Open</string>
     <string name="action_save">Save</string>
@@ -46,7 +48,7 @@
 
     <!-- Search and add -->
     <string name="search_placeholder">Movies, shows, books, games</string>
-    <string name="search_clear">Clear search</string>
+    <string name="search_close">Close search</string>
     <string name="filter_all">All</string>
     <string name="search_idle_title">Find something for your downtime</string>
     <string name="search_idle_body">Search movies, TV, books and games, then tap + to save it for later.</string>
@@ -97,6 +99,19 @@
     <!-- Shelves (one per media type) -->
     <string name="search_hint_movies">Search movies</string>
     <string name="search_recent">Recent</string>
+
+    <!-- Share to Hammock -->
+    <string name="share_title">Find a title</string>
+    <string name="share_selected_text">Find in Hammock</string>
+    <string name="share_unknown_title">What\'s it called?</string>
+    <string name="share_unknown_body">That share didn\'t include a title. Type it above and Hammock will look for it.</string>
+    <string name="share_empty_body">Type a title above to look for it.</string>
+
+    <!-- App icon shortcuts -->
+    <string name="shortcut_search">Search</string>
+    <string name="shortcut_search_long">Search for a title</string>
+    <string name="shortcut_pick_long">Pick something for tonight</string>
+
     <string name="search_recent_clear">Clear</string>
     <string name="search_recent_run">Search again</string>
     <string name="search_hint_all">Search everything</string>
@@ -193,6 +208,9 @@
 
     <!-- Progress -->
     <string name="progress_episode">S%1$d · E%2$d</string>
+    <!-- A show you finished has come back. %1$d is the season. -->
+    <string name="progress_new_season">New season · S%1$d</string>
+    <string name="progress_new_episodes">New episodes</string>
     <string name="progress_not_started">Not started</string>
     <string name="progress_page_of">Page %1$d of %2$d</string>
     <string name="progress_page">Page %1$d</string>
@@ -212,6 +230,7 @@
     <string name="episode_up_next">Up next</string>
     <string name="episode_airs">Airs %1$s</string>
     <string name="episode_untitled">Episode %1$d</string>
+    <string name="release_out_now">Out now</string>
     <string name="release_tomorrow">Out tomorrow</string>
     <plurals name="release_in_days">
         <item quantity="one">Out in %d day</item>
@@ -278,6 +297,8 @@
     <string name="sort_date_added">Recently added</string>
     <string name="sort_title_az">Title A–Z</string>
     <string name="sort_year">Newest release</string>
+    <string name="sort_longest_wait">Waiting longest</string>
+    <string name="sort_shortest">Shortest</string>
     <string name="sort_rating">Highest rated</string>
 
     <!-- Item detail -->
@@ -288,6 +309,12 @@
     <!-- The audience score on TMDB, such as "8.3/10 on TMDB". -->
     <string name="detail_score">%1$s/10 on TMDB</string>
     <string name="detail_score_description">Rated %1$s out of 10 on TMDB</string>
+    <string name="detail_next_in_series">Next in the series</string>
+    <string name="detail_track_percent">Track how far you are</string>
+    <string name="detail_track_percent_hint">Turn off for games that don\'t end</string>
+    <string name="duration_about">About %1$s</string>
+    <string name="duration_about_inline">about %1$s</string>
+    <string name="left_time_about">About %1$s left</string>
     <string name="detail_more_like_this">More like this</string>
     <string name="studio_open">see everything of theirs</string>
     <plurals name="studio_movies">

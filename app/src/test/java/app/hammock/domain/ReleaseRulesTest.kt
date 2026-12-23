@@ -80,6 +80,11 @@ class ReleaseRulesTest {
     fun countdownGoesFromDaysToADateAndStopsOnceOut() {
         val today = LocalDate.of(2026, 12, 13)
         assertNull(ReleaseRules.countdown(null, today))
+        assertTrue(ReleaseRules.justReleased(today, today))
+        assertTrue(ReleaseRules.justReleased(today.minusDays(30), today))
+        assertFalse(ReleaseRules.justReleased(today.minusDays(31), today))
+        assertFalse(ReleaseRules.justReleased(today.plusDays(1), today))
+        assertFalse(ReleaseRules.justReleased(null, today))
         assertNull(ReleaseRules.countdown(today, today))
         assertNull(ReleaseRules.countdown(today.minusDays(3), today))
         assertEquals(Countdown.Tomorrow, ReleaseRules.countdown(today.plusDays(1), today))

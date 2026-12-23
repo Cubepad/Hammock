@@ -9,6 +9,7 @@ import app.hammock.domain.model.MediaKey
 import app.hammock.domain.model.MediaMetadata
 import app.hammock.domain.model.MediaType
 import app.hammock.domain.model.Source
+import app.hammock.domain.model.Status
 import app.hammock.domain.model.TitleExtras
 import app.hammock.testutil.FakeIgdb
 import app.hammock.testutil.FakeOpenLibrary
@@ -130,5 +131,20 @@ class TitleExtrasViewModelTest {
         clock.advance(MediaRepository.POPULAR_TTL.plus(Duration.ofMinutes(1)))
         media.extras(key)
         assertEquals(4, tmdb.extrasCalls)
+    }
+
+    @Test
+    fun theNextInTheSeriesMovesOnOnceItIsFinished() = runTest(dispatcher) {
+        tmdb.extrasResult = NetworkResult.Success(TitleExtras(series = listOf(movie("1"), movie("2"), movie("3"))))
+        val id = media.addToLibrary(movie("1"))
+        val vm = TitleExtrasViewModel(SavedStateHandle(mapOf(ItemDetailViewModel.ITEM_ID_KEY to id)), media)
+        assertEquals("2", state(vm).next?.key?.externalId)
+
+        val second = media.addToLibrary(movie("2"))
+        advanceUntilIdle()
+        assertEquals(second, vm.uiState.value.next?.libraryId)
+        media.setStatus(second, Status.FINISHED)
+        advanceUntilIdle()
+        assertEquals("3", vm.uiState.value.next?.key?.externalId)
     }
 }

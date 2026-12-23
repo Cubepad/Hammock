@@ -107,6 +107,12 @@ fun TmdbMovieDto.toExtras() = TitleExtras(
     listOfNotNull(productionCompanies.toMaker(MakerKind.STUDIO))
 )
 
+/** The movies of a series in release order. Ones with no date yet are left out: they can't be placed. */
+fun TmdbCollectionDto.toSeries(): List<MediaMetadata> = parts
+    .mapNotNull { it.copy(mediaType = "movie").toMetadata() }
+    .filter { it.releaseDate != null }
+    .sortedBy { it.releaseDate }
+
 /** A show has its network, which the page already names, and the studio behind it. */
 fun TmdbTvDto.toExtras(): TitleExtras {
     val network = networks.toMaker(MakerKind.NETWORK)
