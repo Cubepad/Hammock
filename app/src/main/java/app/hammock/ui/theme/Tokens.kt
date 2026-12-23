@@ -86,21 +86,29 @@ data class HammockTokens(
 fun hammockTokens(
     darkTheme: Boolean,
     reduceMotion: Boolean = false,
-    sunset: SunsetColors = if (darkTheme) DarkSunset else LightSunset
+    sunset: SunsetColors = if (darkTheme) DarkSunset else LightSunset,
+    mediaTints: MediaTints = if (darkTheme) DarkMediaTints else LightMediaTints
 ): HammockTokens =
     HammockTokens(
         isDark = darkTheme,
-        mediaTints = if (darkTheme) DarkMediaTints else LightMediaTints,
+        mediaTints = mediaTints,
         sunset = sunset,
         reduceMotion = reduceMotion
     )
 
+/** Media-type chips in a theme's own colours: one container role each. */
+internal fun schemeTints(scheme: ColorScheme) = MediaTints(
+    movie = MediaTint(scheme.tertiaryContainer, scheme.onTertiaryContainer),
+    tv = MediaTint(scheme.primaryContainer, scheme.onPrimaryContainer),
+    book = MediaTint(scheme.secondaryContainer, scheme.onSecondaryContainer),
+    game = MediaTint(scheme.surfaceContainerHighest, scheme.onSurface)
+)
+
 /**
- * The sky in the user's wallpaper colours, for when they turn wallpaper colours on: the same
- * three bands as the sunset (high sky, middle, horizon), taken from the tertiary, secondary and
- * primary containers so the header matches the rest of the dynamic scheme.
+ * The sky in any theme's colours: the same three bands as the sunset (high sky, middle, horizon),
+ * taken from the tertiary, secondary and primary containers, so the header matches the rest.
  */
-fun wallpaperSky(scheme: ColorScheme, darkTheme: Boolean): SunsetColors {
+internal fun schemeSky(scheme: ColorScheme, darkTheme: Boolean): SunsetColors {
     val bg = scheme.background
     return if (darkTheme) {
         SunsetColors(

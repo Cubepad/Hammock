@@ -7,6 +7,8 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import app.hammock.di.SettingsDataStore
 import app.hammock.domain.model.AppSettings
+import app.hammock.domain.model.ColourTheme
+import app.hammock.domain.model.CustomTheme
 import app.hammock.domain.model.MediaType
 import app.hammock.domain.model.ThemeMode
 import app.hammock.domain.model.WaitingSort
@@ -17,16 +19,19 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.json.Json
 
-/** Theme, wallpaper colour and release alerts, kept in their own DataStore. */
+/** Theme, colours (with the themes the user made) and release alerts, kept in their own DataStore. */
 @Singleton
 class SettingsRepository @Inject constructor(@SettingsDataStore private val dataStore: DataStore<Preferences>) {
     val settings: Flow<AppSettings> = dataStore.data
         .map { prefs ->
+            val custom = prefs.customThemes()
             AppSettings(
                 theme = prefs[THEME]?.let { name -> ThemeMode.entries.firstOrNull { it.name == name } }
                     ?: ThemeMode.SYSTEM,
-                dynamicColor = prefs[DYNAMIC_COLOR] ?: false,
+                colours = prefs.colours(custom),
+                customThemes = custom,
                 releaseAlerts = prefs[RELEASE_ALERTS] ?: false
             )
         }
@@ -36,9 +41,43 @@ class SettingsRepository @Inject constructor(@SettingsDataStore private val data
         dataStore.edit { it[THEME] = mode.name }
     }
 
-    suspend fun setDynamicColor(enabled: Boolean) {
-        dataStore.edit { it[DYNAMIC_COLOR] = enabled }
+    suspend fun setColours(theme: ColourTheme) {
+        dataStore.edit { it[COLOURS] = theme.key }
     }
+
+    /** Saves a theme the user made, new or changed, and puts it on. */
+    suspend fun saveTheme(theme: CustomTheme) {
+        dataStore.edit { prefs ->
+            val current = prefs.customThemes()
+            val next = if (current.any { it.id == theme.id }) {
+                current.map { if (it.id == theme.id) theme else it }
+            } else {
+                current + theme
+            }
+            prefs[CUSTOM_THEMES] = Json.encodeToString(next)
+            prefs[COLOURS] = ColourTheme.Custom(theme).key
+        }
+    }
+
+    /** Removes a theme the user made. If it was on, the app goes back to its own sunset. */
+    suspend fun deleteTheme(id: String) {
+        dataStore.edit { prefs ->
+            val wearing = prefs.colours(prefs.customThemes())
+            prefs[CUSTOM_THEMES] = Json.encodeToString(prefs.customThemes().filterNot { it.id == id })
+            if (wearing is ColourTheme.Custom && wearing.theme.id == id) prefs[COLOURS] = ColourTheme.Hammock.key
+        }
+    }
+
+    /** The saved choice. Before themes there was only a wallpaper switch, which still counts. */
+    private fun Preferences.colours(custom: List<CustomTheme>): ColourTheme = when {
+        this[COLOURS] == null && this[DYNAMIC_COLOR] == true -> ColourTheme.Wallpaper
+        else -> ColourTheme.from(this[COLOURS], custom)
+    }
+
+    private fun Preferences.customThemes(): List<CustomTheme> = this[CUSTOM_THEMES]
+        ?.let { runCatching { Json.decodeFromString<List<CustomTheme>>(it) }.getOrNull() }
+        .orEmpty()
+        .map { it.copy(recipe = it.recipe.coerced()) }
 
     suspend fun setReleaseAlerts(enabled: Boolean) {
         dataStore.edit { it[RELEASE_ALERTS] = enabled }
@@ -70,6 +109,8 @@ class SettingsRepository @Inject constructor(@SettingsDataStore private val data
 
     private companion object {
         val THEME = stringPreferencesKey("theme")
+        val COLOURS = stringPreferencesKey("colour_theme")
+        val CUSTOM_THEMES = stringPreferencesKey("custom_themes")
         val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
         val RELEASE_ALERTS = booleanPreferencesKey("release_alerts")
         val LAST_RELEASE_CHECK = stringPreferencesKey("last_release_check")

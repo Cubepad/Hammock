@@ -394,3 +394,11 @@ Checks: 271 tests pass (11 new), with ktlint and the debug build. Seen on the em
 ## Round 26: bold titles in the folded header
 
 - The small title beside the back button is as bold as the large one it replaces (700, was 500), and a touch bigger (24 sp, was 22). The bar on a title's own page matches it.
+
+## Round 27: colour themes
+
+- **Settings, Colour theme.** Under System, Light and Dark there is now a grid of themes: Hammock's own sunset (still the default, unchanged), eight ready-made ones, the wallpaper's colours, and the user's own. It replaces the old "Wallpaper colours" switch; anyone who had that on keeps wallpaper colours.
+- **Create a theme.** Three sliders (colour, vibrancy, accent), a dice button that rolls a theme and glides the sliders to it, and a small Hammock Home in light and dark as the preview. The name follows the colour until it is typed over. A custom theme can be changed or deleted by holding it, or with the pencil while it is in use.
+- **How it works.** A theme is three numbers (`ThemeRecipe`). `recipeColors` turns them into a full light or dark scheme, sky and media chips, at fixed tones so text stays readable. Themes are saved with the other settings on the phone; no database change and no new library.
+- **Not themed:** the home screen widget, notifications, the app icon and the year-in-review share picture keep Hammock's own colours. Themes are not part of the library backup.
+- **Checks.** `ColorContrastTest` covers every ready-made theme and 216 made-up ones, in light and dark, on cards, chips and sky. Saving, changing, deleting, damaged data and the old wallpaper switch have tests too.

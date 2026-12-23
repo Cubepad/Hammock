@@ -4,6 +4,8 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import app.hammock.domain.model.MediaType
+import app.hammock.domain.model.ThemePreset
+import app.hammock.domain.model.ThemeRecipe
 import app.hammock.ui.detail.posterColorScheme
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -82,6 +84,35 @@ class ColorContrastTest {
         seeds.forEach { seed ->
             assertAllPass("light poster $seed", textPairs(posterColorScheme(seed, HammockLightColors, isDark = false)))
             assertAllPass("dark poster $seed", textPairs(posterColorScheme(seed, HammockDarkColors, isDark = true)))
+        }
+    }
+
+    /** Any theme the maker can make stays readable, on the page, the cards, the chips and the sky. */
+    @Test
+    fun everyThemeMeetsContrast() {
+        val made = (0 until 360 step 20).flatMap { hue ->
+            listOf(0, 50, 100).flatMap { vibrancy ->
+                listOf(-180, -90, 60, 150).map { ThemeRecipe(hue, vibrancy, it) }
+            }
+        }
+        (ThemePreset.entries.map { it.recipe } + made).forEach { recipe ->
+            listOf(true, false).forEach { dark ->
+                val (scheme, sky, tints) = recipeColors(recipe, dark)
+                assertAllPass("$recipe dark=$dark", textPairs(scheme))
+                assertAllPass(
+                    "$recipe dark=$dark sky",
+                    listOf(sky.skyTop, sky.skyMid, sky.horizon).flatMapIndexed { i, band ->
+                        listOf(
+                            "onBackground/band$i" to (scheme.onBackground to band),
+                            "onSurfaceVariant/band$i" to (scheme.onSurfaceVariant to band)
+                        )
+                    }.toMap()
+                )
+                assertAllPass(
+                    "$recipe dark=$dark chips",
+                    MediaType.entries.associate { tints.forType(it).let { t -> it.name to (t.content to t.container) } }
+                )
+            }
         }
     }
 

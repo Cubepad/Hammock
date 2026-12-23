@@ -54,6 +54,7 @@ import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.hammock.R
+import app.hammock.domain.model.ColourTheme
 import app.hammock.domain.model.MediaType
 import app.hammock.ui.theme.HammockTheme
 
@@ -67,7 +68,7 @@ fun ThemePreviewRoute() {
     val systemDark = isSystemInDarkTheme()
     var dark by rememberSaveable { mutableStateOf(systemDark) }
     var dynamic by rememberSaveable { mutableStateOf(false) }
-    HammockTheme(darkTheme = dark, dynamicColor = dynamic) {
+    HammockTheme(darkTheme = dark, theme = if (dynamic) ColourTheme.Wallpaper else ColourTheme.Hammock) {
         ThemePreviewScreen(
             darkTheme = dark,
             dynamicColor = dynamic,

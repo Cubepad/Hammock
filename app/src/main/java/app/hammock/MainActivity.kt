@@ -48,7 +48,7 @@ class MainActivity : ComponentActivity() {
                 )
                 onDispose {}
             }
-            HammockTheme(darkTheme = dark, dynamicColor = settings.dynamicColor) {
+            HammockTheme(darkTheme = dark, theme = settings.colours) {
                 HammockApp(arrival = arrival)
             }
         }

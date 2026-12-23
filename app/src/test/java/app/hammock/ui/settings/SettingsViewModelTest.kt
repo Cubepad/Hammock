@@ -1,7 +1,10 @@
 package app.hammock.ui.settings
 
 import android.net.Uri
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.preferencesOf
+import androidx.datastore.preferences.core.stringPreferencesKey
 import app.hammock.R
 import app.hammock.data.backup.BackupRepository
 import app.hammock.data.backup.DocumentFiles
@@ -10,7 +13,10 @@ import app.hammock.data.repository.ListRepository
 import app.hammock.data.repository.ListSettingsRepository
 import app.hammock.data.repository.MediaRepository
 import app.hammock.data.repository.SettingsRepository
+import app.hammock.domain.model.ColourTheme
 import app.hammock.domain.model.ThemeMode
+import app.hammock.domain.model.ThemePreset
+import app.hammock.domain.model.ThemeRecipe
 import app.hammock.testutil.FakeIgdb
 import app.hammock.testutil.FakeOpenLibrary
 import app.hammock.testutil.FakeTmdb
@@ -97,16 +103,75 @@ class SettingsViewModelTest {
     }
 
     @Test
-    fun themeAndWallpaperColourAreRemembered() = runTest(dispatcher) {
+    fun themeAndColoursAreRemembered() = runTest(dispatcher) {
         val vm = viewModel()
         val (state, _) = collect(vm)
         vm.setTheme(ThemeMode.DARK)
-        vm.setDynamicColor(true)
+        vm.setColours(ColourTheme.Preset(ThemePreset.LAGOON))
         vm.setReleaseAlerts(true)
         advanceUntilIdle()
         assertEquals(ThemeMode.DARK, state().settings.theme)
-        assertTrue(state().settings.dynamicColor)
+        assertEquals(ColourTheme.Preset(ThemePreset.LAGOON), state().settings.colours)
         assertTrue(settings.settings.first().releaseAlerts)
+    }
+
+    @Test
+    fun aThemeYouMakeIsSavedWornChangedAndDeleted() = runTest(dispatcher) {
+        val vm = viewModel()
+        val (state, _) = collect(vm)
+        vm.saveTheme(id = null, name = "  Late night  ", recipe = ThemeRecipe(280, 60, 45))
+        advanceUntilIdle()
+        val made = state().settings.customThemes.single()
+        assertEquals("Late night", made.name)
+        assertEquals(ColourTheme.Custom(made), state().settings.colours)
+
+        vm.saveTheme(made.id, "Early morning", ThemeRecipe(40, 30, -90))
+        advanceUntilIdle()
+        val changed = state().settings.customThemes.single()
+        assertEquals(made.id, changed.id)
+        assertEquals(ThemeRecipe(40, 30, -90), changed.recipe)
+        assertEquals(ColourTheme.Custom(changed), state().settings.colours)
+
+        vm.deleteTheme(made.id)
+        advanceUntilIdle()
+        assertTrue(state().settings.customThemes.isEmpty())
+        assertEquals("back to its own colours", ColourTheme.Hammock, state().settings.colours)
+    }
+
+    @Test
+    fun deletingAnotherThemeKeepsTheOneYouWear() = runTest(dispatcher) {
+        val vm = viewModel()
+        val (state, _) = collect(vm)
+        vm.saveTheme(null, "One", ThemeRecipe(10, 60, 45))
+        vm.saveTheme(null, "Two", ThemeRecipe(200, 60, 45))
+        advanceUntilIdle()
+        val (one, two) = state().settings.customThemes
+        vm.deleteTheme(one.id)
+        advanceUntilIdle()
+        assertEquals(ColourTheme.Custom(two), state().settings.colours)
+    }
+
+    /** Before themes there was a wallpaper switch: whoever had it on keeps their wallpaper colours. */
+    @Test
+    fun theOldWallpaperSwitchStillCounts() = runTest(dispatcher) {
+        val old = InMemoryDataStore(preferencesOf(booleanPreferencesKey("dynamic_color") to true))
+        val repository = SettingsRepository(old)
+        assertEquals(ColourTheme.Wallpaper, repository.settings.first().colours)
+        repository.setColours(ColourTheme.Hammock)
+        assertEquals(ColourTheme.Hammock, repository.settings.first().colours)
+    }
+
+    @Test
+    fun damagedThemesAreLeftOut() = runTest(dispatcher) {
+        val broken = InMemoryDataStore(
+            preferencesOf(
+                stringPreferencesKey("custom_themes") to "not a list",
+                stringPreferencesKey("colour_theme") to "custom-gone"
+            )
+        )
+        val settings = SettingsRepository(broken).settings.first()
+        assertTrue(settings.customThemes.isEmpty())
+        assertEquals(ColourTheme.Hammock, settings.colours)
     }
 
     @Test

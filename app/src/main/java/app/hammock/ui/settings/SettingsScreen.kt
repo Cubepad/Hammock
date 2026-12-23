@@ -44,8 +44,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -72,7 +75,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.hammock.BuildConfig
 import app.hammock.R
 import app.hammock.domain.model.AppSettings
+import app.hammock.domain.model.ColourTheme
 import app.hammock.domain.model.ThemeMode
+import app.hammock.domain.model.ThemeRecipe
+import app.hammock.domain.rules.ThemeRules
 import app.hammock.ui.components.ChromeButton
 import app.hammock.ui.components.GroupedGap
 import app.hammock.ui.components.HEADER_RANGE
@@ -84,10 +90,9 @@ import app.hammock.ui.components.SkyScaffold
 import app.hammock.ui.components.groupedShape
 import app.hammock.ui.components.rememberHeaderCollapse
 import app.hammock.ui.motion.entrance
-import app.hammock.ui.theme.DarkSunset
 import app.hammock.ui.theme.HammockTheme
-import app.hammock.ui.theme.LightSunset
 import app.hammock.ui.theme.SunsetColors
+import app.hammock.ui.theme.themeColors
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -96,7 +101,8 @@ import kotlinx.coroutines.launch
 object SettingsTestTags {
     const val CONTENT = "settings-content"
     const val THEME = "settings-theme"
-    const val DYNAMIC_COLOR = "settings-dynamic-color"
+    const val COLOURS = "settings-colours"
+    const val CREATE_THEME = "settings-create-theme"
     const val RELEASE_ALERTS = "settings-release-alerts"
     const val EXPORT = "settings-export"
     const val IMPORT = "settings-import"
@@ -108,7 +114,10 @@ object SettingsTestTags {
 data class SettingsActions(
     val onBack: () -> Unit = {},
     val onTheme: (ThemeMode) -> Unit = {},
-    val onDynamicColor: (Boolean) -> Unit = {},
+    val onColours: (ColourTheme) -> Unit = {},
+    /** Saves a theme and puts it on; a null id is a new one. */
+    val onSaveTheme: (id: String?, name: String, recipe: ThemeRecipe) -> Unit = { _, _, _ -> },
+    val onDeleteTheme: (id: String) -> Unit = {},
     val onReleaseAlerts: (Boolean) -> Unit = {},
     val onExport: () -> Unit = {},
     val onImport: () -> Unit = {},
@@ -166,7 +175,9 @@ fun SettingsRoute(
         actions = SettingsActions(
             onBack = onBack,
             onTheme = viewModel::setTheme,
-            onDynamicColor = viewModel::setDynamicColor,
+            onColours = viewModel::setColours,
+            onSaveTheme = viewModel::saveTheme,
+            onDeleteTheme = viewModel::deleteTheme,
             onReleaseAlerts = { on ->
                 val allowed = ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
                     PackageManager.PERMISSION_GRANTED
@@ -196,6 +207,8 @@ fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier: M
     val spacing = HammockTheme.spacing
     val rangePx = with(LocalDensity.current) { HEADER_RANGE.toPx() }
     val collapse = rememberHeaderCollapse(rangePx)
+    var making by rememberSaveable { mutableStateOf(false) }
+    var editingId by rememberSaveable { mutableStateOf<String?>(null) }
     SkyScaffold(
         collapse = collapse,
         modifier = modifier.background(MaterialTheme.colorScheme.background),
@@ -224,19 +237,19 @@ fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier: M
         ) {
             heading(R.string.settings_appearance, first = true)
             item(key = "theme") {
-                ThemePicker(state.settings.theme, actions.onTheme, Modifier.entrance(0))
+                ThemePicker(state.settings.theme, state.settings.colours, actions.onTheme, Modifier.entrance(0))
             }
-            item(key = "dynamic") {
-                ListRow(
-                    title = stringResource(R.string.settings_dynamic_color),
-                    supporting = stringResource(R.string.settings_dynamic_color_body),
-                    icon = R.drawable.ic_palette,
-                    shape = groupedShape(1, 2),
-                    checked = state.settings.dynamicColor,
-                    onClick = { actions.onDynamicColor(!state.settings.dynamicColor) },
-                    modifier = Modifier
-                        .entrance(1)
-                        .testTag(SettingsTestTags.DYNAMIC_COLOR)
+            item(key = "colours") {
+                ColourThemePicker(
+                    selected = state.settings.colours,
+                    custom = state.settings.customThemes,
+                    onSelect = actions.onColours,
+                    onCreate = { making = true },
+                    onEdit = {
+                        editingId = it.id
+                        making = true
+                    },
+                    modifier = Modifier.entrance(1)
                 )
             }
             heading(R.string.settings_notifications)
@@ -315,6 +328,24 @@ fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier: M
             }
         }
     }
+    if (making) {
+        // Held on to, so the sheet still says what it's editing while it closes after a delete.
+        val editing = remember { state.settings.customThemes.firstOrNull { it.id == editingId } }
+        val start = remember {
+            editing?.recipe
+                ?: ThemeRules.random((state.settings.colours as? ColourTheme.Made)?.recipe ?: SunsetRecipe)
+        }
+        ThemeMakerSheet(
+            editing = editing,
+            start = start,
+            onSave = { name, recipe -> actions.onSaveTheme(editing?.id, name, recipe) },
+            onDelete = { editing?.let { actions.onDeleteTheme(it.id) } },
+            onDismiss = {
+                making = false
+                editingId = null
+            }
+        )
+    }
     state.pendingImport?.let { pending ->
         ImportDialog(pending, onConfirm = actions.onConfirmImport, onDismiss = actions.onDismissImport)
     }
@@ -331,12 +362,20 @@ private fun LazyListScope.heading(@StringRes title: Int, first: Boolean = false)
 }
 
 /**
- * Theme: the first row of Appearance. Three small previews of the sky (the system's own choice is
+ * Theme: the first row of Appearance. Three small previews of the theme's sky (the system's own choice is
  * half light, half dark); the one in use has an outline and a check.
  */
 @Composable
-private fun ThemePicker(selected: ThemeMode, onSelect: (ThemeMode) -> Unit, modifier: Modifier = Modifier) {
+private fun ThemePicker(
+    selected: ThemeMode,
+    colours: ColourTheme,
+    onSelect: (ThemeMode) -> Unit,
+    modifier: Modifier = Modifier
+) {
     val spacing = HammockTheme.spacing
+    val context = LocalContext.current
+    val light = remember(colours, context) { themeColors(colours, dark = false, context).sunset }
+    val dark = remember(colours, context) { themeColors(colours, dark = true, context).sunset }
     Column(
         verticalArrangement = Arrangement.spacedBy(spacing.md),
         modifier = modifier
@@ -363,14 +402,21 @@ private fun ThemePicker(selected: ThemeMode, onSelect: (ThemeMode) -> Unit, modi
                 .testTag(SettingsTestTags.THEME)
         ) {
             ThemeMode.entries.forEach { mode ->
-                ThemeTile(mode, mode == selected, { onSelect(mode) }, Modifier.weight(1f))
+                ThemeTile(mode, light, dark, mode == selected, { onSelect(mode) }, Modifier.weight(1f))
             }
         }
     }
 }
 
 @Composable
-private fun ThemeTile(mode: ThemeMode, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun ThemeTile(
+    mode: ThemeMode,
+    light: SunsetColors,
+    dark: SunsetColors,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     val spacing = HammockTheme.spacing
     val scheme = MaterialTheme.colorScheme
     val outline by animateColorAsState(if (selected) scheme.primary else Color.Transparent, label = "theme-outline")
@@ -393,13 +439,13 @@ private fun ThemeTile(mode: ThemeMode, selected: Boolean, onClick: () -> Unit, m
                 .border(1.dp, scheme.outlineVariant, RoundedCornerShape(TILE_CORNER - 4.dp))
         ) {
             when (mode) {
-                ThemeMode.LIGHT -> SkySwatch(LightSunset, Modifier.fillMaxSize())
+                ThemeMode.LIGHT -> SkySwatch(light, Modifier.fillMaxSize())
 
-                ThemeMode.DARK -> SkySwatch(DarkSunset, Modifier.fillMaxSize())
+                ThemeMode.DARK -> SkySwatch(dark, Modifier.fillMaxSize())
 
                 ThemeMode.SYSTEM -> Row(Modifier.fillMaxSize()) {
-                    SkySwatch(LightSunset, Modifier.weight(1f).fillMaxHeight())
-                    SkySwatch(DarkSunset, Modifier.weight(1f).fillMaxHeight())
+                    SkySwatch(light, Modifier.weight(1f).fillMaxHeight())
+                    SkySwatch(dark, Modifier.weight(1f).fillMaxHeight())
                 }
             }
             if (selected) {
@@ -457,7 +503,7 @@ private fun ThemeMode.labelRes(): Int = when (this) {
 
 /** The icon on a soft tonal disc, as on every settings row. */
 @Composable
-private fun IconDisc(@DrawableRes icon: Int) {
+internal fun IconDisc(@DrawableRes icon: Int) {
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
@@ -504,6 +550,9 @@ private fun ImportDialog(pending: PendingImport, onConfirm: () -> Unit, onDismis
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } }
     )
 }
+
+/** Roughly the sunset, as a recipe: where a first roll of the dice jumps away from. */
+private val SunsetRecipe = ThemeRecipe(hue = 45, vibrancy = 75, accent = -100)
 
 private const val JSON = "application/json"
 private val WORKING_INDICATOR = 32.dp

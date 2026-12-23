@@ -13,10 +13,15 @@ import app.hammock.data.backup.HammockBackup
 import app.hammock.data.repository.SettingsRepository
 import app.hammock.di.WorkDispatcher
 import app.hammock.domain.model.AppSettings
+import app.hammock.domain.model.ColourTheme
+import app.hammock.domain.model.CustomTheme
 import app.hammock.domain.model.ThemeMode
+import app.hammock.domain.model.ThemeRecipe
+import app.hammock.domain.rules.ThemeRules
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Clock
 import java.time.LocalDate
+import java.util.UUID
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -67,8 +72,18 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { settings.setTheme(mode) }
     }
 
-    fun setDynamicColor(enabled: Boolean) {
-        viewModelScope.launch { settings.setDynamicColor(enabled) }
+    fun setColours(theme: ColourTheme) {
+        viewModelScope.launch { settings.setColours(theme) }
+    }
+
+    /** Saves a theme from the theme maker and puts it on. With no [id] it's a new one. */
+    fun saveTheme(id: String?, name: String, recipe: ThemeRecipe) {
+        val theme = CustomTheme(id ?: UUID.randomUUID().toString(), name.trim().take(ThemeRules.MAX_NAME), recipe)
+        viewModelScope.launch { settings.saveTheme(theme) }
+    }
+
+    fun deleteTheme(id: String) {
+        viewModelScope.launch { settings.deleteTheme(id) }
     }
 
     /** Turned on only once notifications are allowed; the screen asks for the permission first. */
