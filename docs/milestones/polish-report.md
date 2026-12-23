@@ -390,3 +390,7 @@ Checks: 271 tests pass (11 new), with ktlint and the debug build. Seen on the em
 
 - **New list** is the same size as the list cards beside it.
 - **Hold a list** to rename it, move it earlier or later, or delete it. Deleting asks first and leaves the items in the library. "Want to" can be renamed and moved but not deleted, because new things are saved there. The order is the one Home uses too.
+
+## Round 26: bold titles in the folded header
+
+- The small title beside the back button is as bold as the large one it replaces (700, was 500), and a touch bigger (24 sp, was 22). The bar on a title's own page matches it.

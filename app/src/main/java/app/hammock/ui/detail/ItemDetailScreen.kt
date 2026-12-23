@@ -401,7 +401,7 @@ internal fun DetailTopBar(
         ) {
             Text(
                 title.orEmpty(),
-                style = MaterialTheme.typography.titleLargeEmphasized,
+                style = MaterialTheme.typography.headlineSmallEmphasized,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

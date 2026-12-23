@@ -447,10 +447,10 @@ private fun PageHeader(
                 .padding(horizontal = spacing.screenEdge)
         ) {
             leading()
-            // The small title arrives once the large one has mostly folded away.
+            // The small title arrives once the large one has mostly folded away, just as bold as it.
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.headlineSmallEmphasized,
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
