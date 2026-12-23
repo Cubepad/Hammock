@@ -6,6 +6,7 @@ import app.hammock.domain.model.GamePlatform
 import app.hammock.domain.model.MediaMetadata
 import app.hammock.domain.model.MediaType
 import app.hammock.domain.model.Source
+import app.hammock.domain.rules.SearchRules
 
 fun IgdbGameDto.toMetadata(): MediaMetadata? {
     val title = name.nullIfBlank() ?: return null
@@ -23,7 +24,11 @@ fun IgdbGameDto.toMetadata(): MediaMetadata? {
         overview = summary.nullIfBlank(),
         genres = genres.mapNotNull { it.name.nullIfBlank() },
         releaseDate = date,
-        platforms = GamePlatform.entries.filterTo(mutableSetOf()) { p -> p.igdbIds.any { it in platforms } }
+        platforms = GamePlatform.entries.filterTo(mutableSetOf()) { p -> p.igdbIds.any { it in platforms } },
+        fame = maxOf(
+            SearchRules.fame(ratingCount.toDouble(), WELL_KNOWN_RATINGS),
+            SearchRules.fame(hypes.toDouble(), WELL_KNOWN_HYPES)
+        )
     )
 }
 
@@ -51,4 +56,6 @@ fun IgdbTimeToBeatDto.toMinutes(): Int? {
     return (normal ?: quick)?.let { (it / SECONDS_PER_MINUTE).toInt() }?.takeIf { it > 0 }
 }
 
+private const val WELL_KNOWN_RATINGS = 1_000.0
+private const val WELL_KNOWN_HYPES = 300.0
 private const val SECONDS_PER_MINUTE = 60

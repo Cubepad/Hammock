@@ -22,6 +22,7 @@ interface OpenLibraryApi {
 
     companion object {
         const val BASE_URL = "https://openlibrary.org/"
-        const val SEARCH_FIELDS = "key,title,author_name,first_publish_year,cover_i,isbn,number_of_pages_median"
+        const val SEARCH_FIELDS =
+            "key,title,author_name,first_publish_year,cover_i,isbn,number_of_pages_median,readinglog_count"
     }
 }

@@ -26,6 +26,7 @@ import app.hammock.domain.model.Source
 import app.hammock.domain.model.Status
 import app.hammock.domain.model.TitleExtras
 import app.hammock.domain.rules.ProgressRules
+import app.hammock.domain.rules.SearchRules
 import app.hammock.domain.rules.StatusDates
 import java.time.Clock
 import java.time.Duration
@@ -95,8 +96,9 @@ class MediaRepository @Inject constructor(
             sources.map { source -> source to async { searchSource(source, normalized, platforms) } }
                 .map { (source, deferred) -> source to deferred.await() }
         }
-        val items = results.flatMap { (_, r) -> (r as? NetworkResult.Success)?.data.orEmpty() }
-            .filter { it.type in types }
+        val found = results.map { (_, r) -> (r as? NetworkResult.Success)?.data.orEmpty().filter { it.type in types } }
+        // One source keeps its own order; several are mixed so the likeliest title comes first.
+        val items = (found.singleOrNull() ?: SearchRules.rank(found, normalized))
             .distinctBy { it.key }
         val failures = results.mapNotNull { (source, r) -> (r as? NetworkResult.Failure)?.let { source to it } }.toMap()
         return SearchResults(items, failures)

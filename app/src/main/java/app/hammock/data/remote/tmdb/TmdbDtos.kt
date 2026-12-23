@@ -23,7 +23,9 @@ data class TmdbMultiResultDto(
     @SerialName("poster_path") val posterPath: String? = null,
     val overview: String? = null,
     @SerialName("vote_average") val voteAverage: Double? = null,
-    @SerialName("vote_count") val voteCount: Int = 0
+    @SerialName("vote_count") val voteCount: Int = 0,
+    /** How much it is being looked at now; all there is to go on before release. */
+    val popularity: Double = 0.0
 )
 
 @Serializable

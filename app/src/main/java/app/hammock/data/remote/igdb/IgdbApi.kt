@@ -43,7 +43,7 @@ interface TwitchAuthApi {
 
 object IgdbQueries {
     private const val FIELDS =
-        "name,cover.image_id,first_release_date,genres.name,summary,platforms," +
+        "name,cover.image_id,first_release_date,genres.name,summary,platforms,total_rating_count,hypes," +
             "involved_companies.company.name,involved_companies.developer"
 
     /** Games matching [text], on at least one of [platformIds] when there are any. */

@@ -19,7 +19,9 @@ data class OpenLibraryDocDto(
     @SerialName("first_publish_year") val firstPublishYear: Int? = null,
     @SerialName("cover_i") val coverId: Long? = null,
     val isbn: List<String> = emptyList(),
-    @SerialName("number_of_pages_median") val numberOfPagesMedian: Int? = null
+    @SerialName("number_of_pages_median") val numberOfPagesMedian: Int? = null,
+    /** Readers who have it on a shelf. */
+    @SerialName("readinglog_count") val readers: Int = 0
 )
 
 @Serializable

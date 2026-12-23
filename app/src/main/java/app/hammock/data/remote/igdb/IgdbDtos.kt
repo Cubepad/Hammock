@@ -14,6 +14,9 @@ data class IgdbGameDto(
     val summary: String? = null,
     /** Platform ids; see [igdbIds]. */
     val platforms: List<Long> = emptyList(),
+    @SerialName("total_rating_count") val ratingCount: Int = 0,
+    /** Follows before release. */
+    val hypes: Int = 0,
     @SerialName("involved_companies") val involvedCompanies: List<IgdbInvolvedCompanyDto> = emptyList(),
     /** Only when asked for; see [IgdbQueries.similar]. */
     @SerialName("similar_games") val similarGames: List<IgdbGameDto> = emptyList()

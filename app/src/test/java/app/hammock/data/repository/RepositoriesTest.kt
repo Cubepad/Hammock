@@ -68,7 +68,7 @@ class RepositoriesTest {
 
         val results = media.search("  dune  ")
 
-        assertEquals(listOf(MediaType.MOVIE, MediaType.TV, MediaType.BOOK), results.items.map { it.type })
+        assertEquals("sources take turns", listOf("1", "OL1W", "2"), results.items.map { it.externalId })
         assertEquals(mapOf(Source.IGDB to NetworkResult.RateLimited), results.failures)
     }
 

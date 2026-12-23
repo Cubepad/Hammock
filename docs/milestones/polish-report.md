@@ -358,3 +358,9 @@ Checks: 251 tests pass (34 new), with ktlint and the debug and benchmark builds.
 - **Console buttons** under the search bar on the Games shelf: PC, PS5, Xbox, Switch 2, Switch, PS4 and Mobile. Pick one or several; a game on any of them counts. IGDB does the narrowing (`where platforms = (...)`), so a filtered search still brings back full results. Xbox covers One and Series X|S; Mobile covers iOS and Android.
 - **Each game in search says what it's on**, on Home too. Older consoles aren't named.
 - The choice stays until the app closes. Platforms aren't saved with a game, so there is no migration.
+
+## Round 21: the right title first
+
+- **Home's search mixes its results.** They were listed by source: movies and shows, then books, then games. Now `SearchRules` scores each by how closely the title matches (or its author or studio) and how well known it is, so "elden ring" starts with the game and "dune" with the 2021 film. Anything that matches comes before anything that doesn't.
+- How well known comes from TMDB votes and popularity, IGDB ratings and pre-release follows, and Open Library readers, each on its own scale. It is only used for ordering, and never saved.
+- The search on each shelf keeps its source's own order. Sharing to Hammock gets the new order too.

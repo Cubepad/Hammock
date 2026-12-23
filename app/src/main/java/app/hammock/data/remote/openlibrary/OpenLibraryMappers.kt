@@ -5,12 +5,14 @@ import app.hammock.data.remote.nullIfBlank
 import app.hammock.domain.model.MediaMetadata
 import app.hammock.domain.model.MediaType
 import app.hammock.domain.model.Source
+import app.hammock.domain.rules.SearchRules
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 
 private const val MAX_GENRES = 4
+private const val WELL_KNOWN_READERS = 3_000.0
 private val YEAR_PATTERN = Regex("[0-9]{4}")
 
 /** "/works/OL45883W" -> "OL45883W". */
@@ -27,7 +29,8 @@ fun OpenLibraryDocDto.toMetadata(): MediaMetadata? {
         subtitle = authorName.take(2).joinToString(", ").nullIfBlank(),
         year = firstPublishYear,
         imageRef = image,
-        totalUnits = numberOfPagesMedian?.takeIf { it > 0 }
+        totalUnits = numberOfPagesMedian?.takeIf { it > 0 },
+        fame = SearchRules.fame(readers.toDouble(), WELL_KNOWN_READERS)
     )
 }
 

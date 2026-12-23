@@ -12,6 +12,7 @@ import app.hammock.domain.model.SeasonInfo
 import app.hammock.domain.model.Source
 import app.hammock.domain.model.TitleExtras
 import app.hammock.domain.rules.AiredEpisode
+import app.hammock.domain.rules.SearchRules
 import kotlin.math.roundToInt
 
 /** Movies and TV shows only; people and results without a title are dropped. */
@@ -32,9 +33,16 @@ fun TmdbMultiResultDto.toMetadata(): MediaMetadata? {
         imageRef = posterPath.nullIfBlank(),
         overview = overview.nullIfBlank(),
         releaseDate = date,
-        score = score(voteAverage, voteCount)
+        score = score(voteAverage, voteCount),
+        fame = maxOf(
+            SearchRules.fame(voteCount.toDouble(), WELL_KNOWN_VOTES),
+            SearchRules.fame(popularity, WELL_KNOWN_POPULARITY)
+        )
     )
 }
+
+private const val WELL_KNOWN_VOTES = 10_000.0
+private const val WELL_KNOWN_POPULARITY = 200.0
 
 /** The audience score, once enough people have voted for an average to mean something. */
 internal fun score(average: Double?, votes: Int): Double? = average?.takeIf { it > 0 && votes >= MIN_VOTES }

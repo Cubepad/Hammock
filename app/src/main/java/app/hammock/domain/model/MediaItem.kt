@@ -64,7 +64,9 @@ data class MediaMetadata(
     /** The source's audience score out of 10 (TMDB only). Shown, never saved, so it stays current. */
     val score: Double? = null,
     /** What a game is out on. Shown and searched by, never saved. */
-    val platforms: Set<GamePlatform> = emptySet()
+    val platforms: Set<GamePlatform> = emptySet(),
+    /** How well known it is, from 0 to 1. Only for ordering search results. */
+    val fame: Double = 0.0
 ) {
     val key: MediaKey get() = MediaKey(type, source, externalId)
 }
