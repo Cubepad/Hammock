@@ -41,8 +41,11 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** "Pick for me": what was picked, and [round], which goes up with every press so the reveal replays. */
-data class TonightPick(val item: MediaItem, val round: Int)
+/**
+ * "Pick for me": what was picked, and [round], which goes up with every press so the reveal plays
+ * again. [revealed] once it has played, so coming back to Home shows the pick without a replay.
+ */
+data class TonightPick(val item: MediaItem, val round: Int, val revealed: Boolean = false)
 
 sealed interface PopularState {
     data object Loading : PopularState
@@ -84,7 +87,7 @@ class HomeViewModel @Inject constructor(
     private val media: MediaRepository,
     private val progress: ProgressRepository,
     private val undoable: UndoableActions,
-    lists: ListRepository,
+    private val lists: ListRepository,
     @WorkDispatcher work: CoroutineDispatcher
 ) : ViewModel() {
 
@@ -150,7 +153,7 @@ class HomeViewModel @Inject constructor(
             pickPool = pool,
             // A pick that no longer fits (started, removed, or the time changed) is cleared.
             pick = pick?.takeIf { p -> pool.any { it.id == p.item.id } },
-            lists = summaries.filter { it.itemCount > 0 },
+            lists = summaries,
             popularType = type,
             popular = popular
         )
@@ -172,6 +175,15 @@ class HomeViewModel @Inject constructor(
         val state = uiState.value
         val chosen = TonightRules.pick(state.pickPool, state.budget, random, avoidId = pick.value?.item?.id) ?: return
         pick.update { TonightPick(chosen, (it?.round ?: 0) + 1) }
+    }
+
+    /** The reveal of [round] has started; it isn't played for the same pick again. */
+    fun pickRevealed(round: Int) = pick.update { if (it?.round == round) it.copy(revealed = true) else it }
+
+    /** Makes a list and hands back its id, so the new one can open. */
+    fun createList(name: String, onCreated: (Long) -> Unit) {
+        if (name.isBlank()) return
+        viewModelScope.launch { onCreated(lists.createList(name)) }
     }
 
     fun quickStep(item: MediaItem) {

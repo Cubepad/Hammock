@@ -147,6 +147,27 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun aPickIsRevealedOnceUntilTheNextPress() = runTest(dispatcher) {
+        add(movie("1", "Zodiac"))
+        add(book("OL1W", "Anathem"))
+        val (vm, state) = open()
+        vm.pickForMe()
+        advanceUntilIdle()
+        assertEquals(false, requireNotNull(state().pick).revealed)
+
+        vm.pickRevealed(1)
+        advanceUntilIdle()
+        assertEquals("coming back to Home doesn't replay it", true, requireNotNull(state().pick).revealed)
+
+        vm.pickForMe()
+        advanceUntilIdle()
+        assertEquals("a new press does", false, requireNotNull(state().pick).revealed)
+        vm.pickRevealed(1)
+        advanceUntilIdle()
+        assertEquals("an old reveal doesn't count for it", false, requireNotNull(state().pick).revealed)
+    }
+
+    @Test
     fun nothingToPickWithoutWantToItems() = runTest(dispatcher) {
         val (vm, state) = open()
         assertTrue(state().isEmpty)

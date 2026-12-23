@@ -91,8 +91,6 @@
     <string name="finish_pick_ok">Use this date</string>
     <string name="finish_done">Done</string>
     <string name="finish_edit_label">change the date or stars</string>
-    <string name="home_all_lists">All lists</string>
-    <string name="home_all_lists_body">Open, sort or make a new one</string>
     <string name="add_as_label">choose how to add</string>
     <string name="title_add_as_other">Already started or finished?</string>
     <plurals name="search_saved_to_lists">
@@ -278,6 +276,8 @@
     <string name="list_showing_of">Showing %1$d of %2$d</string>
     <string name="list_more_actions">More list actions</string>
     <string name="list_rename">Rename list</string>
+    <string name="list_move_earlier">Move earlier</string>
+    <string name="list_move_later">Move later</string>
     <string name="list_delete">Delete list</string>
     <string name="list_delete_title">Delete “%1$s”?</string>
     <string name="list_delete_body">The list goes away. Its items stay in your library.</string>

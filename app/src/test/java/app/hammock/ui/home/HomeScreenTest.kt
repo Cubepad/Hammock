@@ -5,13 +5,17 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextInput
 import androidx.lifecycle.SavedStateHandle
 import app.hammock.data.local.HammockDatabase
 import app.hammock.data.remote.NetworkResult
@@ -71,6 +75,7 @@ class HomeScreenTest {
 
     private val openedItems = mutableListOf<Long>()
     private val openedTitles = mutableListOf<String>()
+    private val openedLists = mutableListOf<Long>()
 
     private fun show() {
         val handle = SavedStateHandle()
@@ -94,7 +99,7 @@ class HomeScreenTest {
                         onOpenItem = { openedItems += it },
                         onOpenTitle = { openedTitles += it.externalId },
                         onOpenLists = {},
-                        onOpenList = {},
+                        onOpenList = { openedLists += it },
                         homeViewModel = homeVm,
                         searchViewModel = searchVm
                     )
@@ -131,6 +136,23 @@ class HomeScreenTest {
         assertTrue(openedItems.single() in library.map { it.id })
         // Opening a pick never changes it: it's still waiting to be started.
         assertTrue(library.none { it.status.name == "IN_PROGRESS" })
+    }
+
+    @Test
+    fun aNewListStartsFromHomeAndOpens() {
+        runBlocking { media.addToLibrary(movie("1", "Zodiac")) }
+        show()
+        compose.onNodeWithTag(HomeTestTags.CONTENT).performScrollToNode(hasContentDescription("New list"))
+        compose.onNodeWithContentDescription("New list").performClick()
+        compose.onNode(hasSetTextAction() and isFocused()).performTextInput("Cosy evenings")
+        compose.onNodeWithText("Create").performClick()
+        compose.waitUntil(timeoutMillis = 5_000) {
+            // Lets the save finish and hand back the new list.
+            compose.waitForIdle()
+            openedLists.isNotEmpty()
+        }
+        val made = runBlocking { lists.observeSummaries().first() }.single { it.list.name == "Cosy evenings" }
+        assertEquals(listOf(made.list.id), openedLists)
     }
 
     @Test

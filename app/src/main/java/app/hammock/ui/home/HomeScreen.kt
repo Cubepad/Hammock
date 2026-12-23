@@ -15,12 +15,12 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -65,6 +65,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -79,7 +80,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewLightDark
@@ -105,12 +105,13 @@ import app.hammock.ui.components.ChromeButton
 import app.hammock.ui.components.GroupedColumn
 import app.hammock.ui.components.HEADER_RANGE
 import app.hammock.ui.components.HammockCard
-import app.hammock.ui.components.HeaderCollapse
 import app.hammock.ui.components.InProgressEntry
 import app.hammock.ui.components.ListCard
 import app.hammock.ui.components.MediaRowCard
 import app.hammock.ui.components.MediaTypeNavOrder
 import app.hammock.ui.components.MessageState
+import app.hammock.ui.components.NameDialog
+import app.hammock.ui.components.NewListCard
 import app.hammock.ui.components.NowStack
 import app.hammock.ui.components.PosterImage
 import app.hammock.ui.components.ProgressSummary
@@ -178,12 +179,14 @@ fun HomeRoute(
             onOpenTitle = onOpenTitle,
             onOpenLists = onOpenLists,
             onOpenList = onOpenList,
+            onCreateList = { homeViewModel.createList(it, onOpenList) },
             onOpenHistory = onOpenHistory,
             onOpenCalendar = onOpenCalendar,
             onOpenSettings = onOpenSettings,
             onQuickStep = homeViewModel::quickStep,
             onBudget = homeViewModel::setBudget,
             onPick = homeViewModel::pickForMe,
+            onPickRevealed = homeViewModel::pickRevealed,
             onPopularType = homeViewModel::showPopular,
             onRetryPopular = homeViewModel::retryPopular,
             onAdd = searchViewModel::add,
@@ -209,12 +212,14 @@ data class HomeActions(
     val onRememberQuery: () -> Unit = {},
     val onOpenLists: () -> Unit = {},
     val onOpenList: (Long) -> Unit = {},
+    val onCreateList: (String) -> Unit = {},
     val onOpenHistory: () -> Unit = {},
     val onOpenCalendar: () -> Unit = {},
     val onOpenSettings: () -> Unit = {},
     val onQuickStep: (MediaItem) -> Unit = {},
     val onBudget: (TimeBudget) -> Unit = {},
     val onPick: () -> Unit = {},
+    val onPickRevealed: (Int) -> Unit = {},
     val onPopularType: (MediaType) -> Unit = {},
     val onRetryPopular: () -> Unit = {},
     val onAdd: (ResultRow, Status) -> Unit = { _, _ -> },
@@ -423,7 +428,7 @@ private fun HomeContent(
                         }
                     }
                 ) {
-                    ListsRow(state.lists, actions.onOpenList, actions.onOpenLists)
+                    ListsRow(state.lists, actions.onOpenList, actions.onCreateList)
                 }
             }
         }
@@ -495,7 +500,12 @@ private fun Tonight(state: HomeUiState, actions: HomeActions, modifier: Modifier
             }
         }
         state.pick?.let { pick ->
-            PickCard(pick, state.pickPool, onOpen = { actions.onOpenItem(pick.item.id) })
+            PickCard(
+                pick,
+                state.pickPool,
+                onOpen = { actions.onOpenItem(pick.item.id) },
+                onReveal = { actions.onPickRevealed(pick.round) }
+            )
         }
         if (state.canPick) {
             Button(
@@ -519,13 +529,15 @@ private fun Tonight(state: HomeUiState, actions: HomeActions, modifier: Modifier
 
 /**
  * The pick, on an accent card. Each new pick first flicks through a few things that fit, slowing
- * down, then lands on the pick with a little bounce and a tap of haptics.
+ * down, then lands on the pick with a little bounce and a tap of haptics. That plays once: the card
+ * is drawn afresh whenever Home comes back or scrolls into view, and then just shows the pick.
  */
 @Composable
 private fun PickCard(
     pick: TonightPick,
     pool: List<MediaItem>,
     onOpen: () -> Unit,
+    onReveal: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val spacing = HammockTheme.spacing
@@ -536,6 +548,8 @@ private fun PickCard(
     var settled by remember { mutableStateOf(true) }
     val bounce = remember { Animatable(1f) }
     LaunchedEffect(pick.round) {
+        if (pick.revealed) return@LaunchedEffect
+        onReveal()
         val others = pool.filter { it.id != pick.item.id }.shuffled(Random(pick.round))
         if (!still && others.isNotEmpty()) {
             settled = false
@@ -643,54 +657,50 @@ private fun TimeBudget.descriptionRes(): Int = when (this) {
 
 // region Lists and Popular
 
+/** Your lists, then a card of the same size that starts a new one. "See all" is in the header above. */
 @Composable
-private fun ListsRow(lists: List<MediaListSummary>, onOpenList: (Long) -> Unit, onOpenLists: () -> Unit) {
+private fun ListsRow(lists: List<MediaListSummary>, onOpenList: (Long) -> Unit, onCreateList: (String) -> Unit) {
     val spacing = HammockTheme.spacing
-    LazyRow(
-        horizontalArrangement = Arrangement.spacedBy(spacing.gutter),
-        verticalAlignment = Alignment.CenterVertically,
-        contentPadding = PaddingValues(horizontal = spacing.screenEdge)
-    ) {
-        items(lists, key = { it.list.id }, contentType = { "list" }) { summary ->
-            ListCard(summary, onClick = { onOpenList(summary.list.id) }, modifier = Modifier.width(LIST_CARD))
-        }
-        item(key = "all-lists", contentType = "all-lists") { AllListsTile(onOpenLists) }
-    }
-}
-
-/** The end of the lists row: every list, and where new ones are made. */
-@Composable
-private fun AllListsTile(onClick: () -> Unit) {
-    val spacing = HammockTheme.spacing
-    val scheme = MaterialTheme.colorScheme
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(spacing.sm),
-        modifier = Modifier
-            .width(ALL_LISTS_TILE)
-            .clip(HammockTheme.tokens.cardShape)
-            .springyClickable(pressedScale = 0.96f, onClick = onClick)
-            .padding(vertical = spacing.lg, horizontal = spacing.sm)
-    ) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .size(ALL_LISTS_ICON)
-                .background(scheme.primaryContainer, CircleShape)
+    var creating by rememberSaveable { mutableStateOf(false) }
+    // The new-list card is as tall as the tallest list beside it.
+    var tallest by remember { mutableIntStateOf(0) }
+    val minHeight = with(LocalDensity.current) { tallest.toDp() }
+    BoxWithConstraints {
+        // One list and the new-list card share the width evenly; more lists scroll.
+        val half = (maxWidth - spacing.screenEdge * 2 - spacing.gutter) / 2
+        val width = if (lists.size > 1) LIST_CARD else half.coerceIn(LIST_CARD_MIN, LIST_CARD_MAX)
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(spacing.gutter),
+            contentPadding = PaddingValues(horizontal = spacing.screenEdge)
         ) {
-            Icon(painterResource(R.drawable.ic_bookmarks), contentDescription = null, tint = scheme.onPrimaryContainer)
+            items(lists, key = { it.list.id }, contentType = { "list" }) { summary ->
+                ListCard(
+                    summary,
+                    onClick = { onOpenList(summary.list.id) },
+                    modifier = Modifier
+                        .width(width)
+                        .onSizeChanged { tallest = maxOf(tallest, it.height) }
+                )
+            }
+            item(key = "new-list", contentType = "new-list") {
+                NewListCard(
+                    onClick = { creating = true },
+                    modifier = Modifier
+                        .width(width)
+                        .heightIn(min = minHeight)
+                )
+            }
         }
-        Text(
-            stringResource(R.string.home_all_lists),
-            style = MaterialTheme.typography.titleSmall,
-            color = scheme.onSurface,
-            textAlign = TextAlign.Center
-        )
-        Text(
-            stringResource(R.string.home_all_lists_body),
-            style = MaterialTheme.typography.bodySmall,
-            color = scheme.onSurfaceVariant,
-            textAlign = TextAlign.Center
+    }
+    if (creating) {
+        NameDialog(
+            title = stringResource(R.string.lists_new),
+            confirmLabel = stringResource(R.string.list_picker_create),
+            onConfirm = {
+                creating = false
+                onCreateList(it)
+            },
+            onDismiss = { creating = false }
         )
     }
 }
@@ -935,8 +945,8 @@ private val MORNING = 5..11
 private val AFTERNOON = 12..17
 private val EVENING = 18..22
 private val LIST_CARD = 172.dp
-private val ALL_LISTS_TILE = 120.dp
-private val ALL_LISTS_ICON = 56.dp
+private val LIST_CARD_MIN = 148.dp
+private val LIST_CARD_MAX = 220.dp
 private val POPULAR_TILE = 124.dp
 private val POPULAR_BADGE = 36.dp
 private val BADGE_INSET = 6.dp

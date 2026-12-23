@@ -1,5 +1,7 @@
 package app.hammock.ui.lists
 
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -7,12 +9,16 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
@@ -21,17 +27,20 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.PreviewLightDark
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -43,7 +52,6 @@ import app.hammock.domain.model.PosterRef
 import app.hammock.domain.model.Source
 import app.hammock.ui.components.ChromeButton
 import app.hammock.ui.components.HEADER_RANGE
-import app.hammock.ui.components.HeaderCollapse
 import app.hammock.ui.components.ListCard
 import app.hammock.ui.components.NameDialog
 import app.hammock.ui.components.NewListCard
@@ -61,7 +69,10 @@ fun ListsRoute(onBack: () -> Unit, onOpenList: (Long) -> Unit, viewModel: ListsV
         state = state,
         onBack = onBack,
         onOpenList = onOpenList,
-        onCreateList = { name -> viewModel.createList(name, onOpenList) }
+        onCreateList = { name -> viewModel.createList(name, onOpenList) },
+        onRename = viewModel::rename,
+        onDelete = viewModel::delete,
+        onMove = viewModel::move
     )
 }
 
@@ -72,12 +83,18 @@ fun ListsScreen(
     onBack: () -> Unit,
     onOpenList: (Long) -> Unit,
     onCreateList: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onRename: (Long, String) -> Unit = { _, _ -> },
+    onDelete: (Long) -> Unit = {},
+    onMove: (Long, Int) -> Unit = { _, _ -> }
 ) {
     val spacing = HammockTheme.spacing
     val rangePx = with(LocalDensity.current) { HEADER_RANGE.toPx() }
     val collapse = rememberHeaderCollapse(rangePx)
     var creating by rememberSaveable { mutableStateOf(false) }
+    // The new-list tile is as tall as the tallest list card.
+    var tallest by remember { mutableIntStateOf(0) }
+    val tileHeight = with(LocalDensity.current) { tallest.toDp() }
     SkyScaffold(
         collapse = collapse,
         modifier = modifier.background(MaterialTheme.colorScheme.background),
@@ -116,14 +133,29 @@ fun ListsScreen(
                 itemsIndexed(state.lists, key = { _, it ->
                     it.list.id
                 }, contentType = { _, _ -> "list" }) { index, summary ->
-                    ListCard(summary, onClick = { onOpenList(summary.list.id) }, modifier = Modifier.entrance(index))
+                    val id = summary.list.id
+                    ListCardWithMenu(
+                        summary = summary,
+                        isFirst = index == 0,
+                        isLast = index == state.lists.lastIndex,
+                        onOpen = { onOpenList(id) },
+                        onRename = { onRename(id, it) },
+                        onDelete = { onDelete(id) },
+                        onMove = { onMove(id, it) },
+                        modifier = Modifier
+                            .animateItem()
+                            .entrance(index)
+                            .onSizeChanged { tallest = maxOf(tallest, it.height) }
+                    )
                 }
                 if (state.lists.size < FAB_FROM) {
                     item(key = "new", contentType = "new") {
                         NewListCard(
                             onClick = { creating = true },
                             modifier = Modifier
-                                .fillMaxSize()
+                                .animateItem()
+                                .fillMaxWidth()
+                                .heightIn(min = tileHeight)
                                 .entrance(state.lists.size)
                         )
                     }
@@ -157,6 +189,57 @@ fun ListsScreen(
         )
     }
 }
+
+/** A list card that opens on a tap; holding it offers rename, moving it along the grid and delete. */
+@Composable
+private fun ListCardWithMenu(
+    summary: MediaListSummary,
+    isFirst: Boolean,
+    isLast: Boolean,
+    onOpen: () -> Unit,
+    onRename: (String) -> Unit,
+    onDelete: () -> Unit,
+    onMove: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var menuOpen by remember { mutableStateOf(false) }
+    var renaming by rememberSaveable { mutableStateOf(false) }
+    var deleting by rememberSaveable { mutableStateOf(false) }
+    val choose: (() -> Unit) -> () -> Unit = { action ->
+        {
+            menuOpen = false
+            action()
+        }
+    }
+    Box(modifier) {
+        ListCard(summary, onClick = onOpen, onLongClick = { menuOpen = true }, modifier = Modifier.fillMaxWidth())
+        // A step lighter than the cards and just clear of this one, so it reads as sitting above them.
+        DropdownMenu(
+            expanded = menuOpen,
+            onDismissRequest = { menuOpen = false },
+            offset = DpOffset(0.dp, HammockTheme.spacing.sm),
+            shape = MaterialTheme.shapes.large,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+        ) {
+            ListMenuItem(R.string.list_rename, R.drawable.ic_edit, choose { renaming = true })
+            if (!isFirst) ListMenuItem(R.string.list_move_earlier, R.drawable.ic_chevron_left, choose { onMove(-1) })
+            if (!isLast) ListMenuItem(R.string.list_move_later, R.drawable.ic_chevron_right, choose { onMove(1) })
+            // "Want to" is where things go when you save them, so it can't be deleted.
+            if (!summary.list.isDefault) {
+                ListMenuItem(R.string.list_delete, R.drawable.ic_delete, choose { deleting = true })
+            }
+        }
+    }
+    if (renaming) RenameListDialog(summary.list.name, onRename, onDismiss = { renaming = false })
+    if (deleting) DeleteListDialog(summary.list.name, onDelete, onDismiss = { deleting = false })
+}
+
+@Composable
+private fun ListMenuItem(@StringRes label: Int, @DrawableRes icon: Int, onClick: () -> Unit) = DropdownMenuItem(
+    text = { Text(stringResource(label)) },
+    leadingIcon = { Icon(painterResource(icon), contentDescription = null) },
+    onClick = onClick
+)
 
 private val LIST_CARD_MIN = 156.dp
 private val FAB_CLEARANCE = 96.dp

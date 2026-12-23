@@ -1,9 +1,9 @@
 package app.hammock.ui.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -49,16 +49,26 @@ import app.hammock.ui.motion.springyClickable
 import app.hammock.ui.theme.HammockTheme
 import java.time.Instant
 
-/** A list with its name, item count and up to four overlapping posters. */
+/** A list with its name, item count and up to four overlapping posters. Holding it can open a menu. */
 @Composable
-fun ListCard(summary: MediaListSummary, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun ListCard(
+    summary: MediaListSummary,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null
+) {
     val spacing = HammockTheme.spacing
     val count = pluralStringResource(R.plurals.list_item_count, summary.itemCount, summary.itemCount)
     Surface(
         color = HammockTheme.cardColor,
         shape = HammockTheme.tokens.cardShape,
         modifier = modifier
-            .springyClickable(pressedScale = 0.96f, onClick = onClick)
+            .springyClickable(
+                pressedScale = 0.96f,
+                onLongClick = onLongClick,
+                onLongClickLabel = onLongClick?.let { stringResource(R.string.list_more_actions) },
+                onClick = onClick
+            )
             .semantics(mergeDescendants = true) { contentDescription = "${summary.list.name}, $count" }
     ) {
         Column(Modifier.padding(spacing.card), verticalArrangement = Arrangement.spacedBy(spacing.gutter)) {
@@ -96,7 +106,9 @@ fun ListCard(summary: MediaListSummary, onClick: () -> Unit, modifier: Modifier 
 @Composable
 private fun OverlappingPosters(posters: List<PosterRef>) {
     val width = THUMB_WIDTH
-    Box(Modifier.fillMaxWidth().height(width * 1.5f)) {
+    BoxWithConstraints(Modifier.fillMaxWidth().height(width * 1.5f)) {
+        // The fan closes up on a narrow card, so the last poster never runs into the card's padding.
+        val step = ((maxWidth - width) / (posters.size - 1).coerceAtLeast(1)).coerceIn(0.dp, OVERLAP)
         if (posters.isEmpty()) {
             // An empty list shows its bookmark on a soft sunset wash, not a blank poster slot.
             Box(
@@ -122,11 +134,12 @@ private fun OverlappingPosters(posters: List<PosterRef>) {
                 contentDescription = null,
                 size = ImageUrls.Size.THUMB,
                 modifier = Modifier
-                    .offset(x = OVERLAP * index)
+                    .offset(x = step * index)
                     // Newest first and on top.
                     .zIndex((posters.size - index).toFloat())
                     .width(width)
-                    .border(2.dp, HammockTheme.cardColor, HammockTheme.tokens.posterShape)
+                    .background(HammockTheme.cardColor, HammockTheme.tokens.posterShape)
+                    .padding(2.dp)
             )
         }
     }

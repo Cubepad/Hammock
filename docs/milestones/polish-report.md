@@ -379,3 +379,14 @@ Checks: 271 tests pass (11 new), with ktlint and the debug build. Seen on the em
 
 - The solid block behind the floating bar is gone, on every tab, so posters and cards show around it as they scroll past. The list itself melts away from the middle of the bar to the edge of the screen, the way it already did under the header (`SkyScaffold`'s `bottomFade`). This undoes the solid fade from Round 17 and the lighter one before it. Lists still end above the bar, so the last item can be reached.
 - Header buttons (Home's three, back buttons, Lists) are a see-through cream in dark mode instead of the card brown, which was as dark as the sky behind them. Light mode is unchanged.
+
+## Round 24: two fixes on Home
+
+- **Pick for me** plays its shuffle once per press. It used to replay whenever its card was drawn again: after switching tabs, opening a title, or scrolling away and back.
+- **Your lists:** the "All lists" circle at the end of the row, which did the same as "See all", is now the dashed "New list" card from the Lists page, the same size as the lists beside it. With one list, the two share the width evenly. A new list opens straight away. Empty lists now show too, so a list you just made doesn't go missing.
+- **Posters on a list card** close up to fit a narrow card, so the last one no longer runs into its edge.
+
+## Round 25: the Lists page
+
+- **New list** is the same size as the list cards beside it.
+- **Hold a list** to rename it, move it earlier or later, or delete it. Deleting asks first and leaves the items in the library. "Want to" can be renamed and moved but not deleted, because new things are saved there. The order is the one Home uses too.
